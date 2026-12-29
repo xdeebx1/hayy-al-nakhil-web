@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { createGroundKit } from '../ground/src/kit.js';
 import { createResidentialKit } from '../ground/src/residential.js';
+import { createVegetationProvider } from '../ground/src/vegetation/index.js';
+import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
 
 const root = document.getElementById('la-root');
 const hud = document.getElementById('la-hud');
@@ -231,6 +233,15 @@ async function main() {
     if (typeof __spawn !== 'undefined') {
       camera.position.set(__spawn.x, __spawn.y + 1.7, __spawn.z);
       camera.rotation.set(0.0, __spawn.dir, 0);
+      // كاميرا التصوير: إزاحة محلية عن نقطة الوقوف (?px يمين، ?pz أمام، ?yaw درجة، ?pitch درجة)
+      const __q = new URLSearchParams(location.search);
+      const px = Number(__q.get('px') || 0), pz = Number(__q.get('pz') || 0);
+      const yawD = Number(__q.get('yaw') || 0), pitchD = Number(__q.get('pitch') || 0);
+      const cd = Math.cos(__spawn.dir), sd = Math.sin(__spawn.dir);
+      camera.position.x += px * cd + pz * sd;
+      camera.position.z += -px * sd + pz * cd;
+      camera.position.y += Number(__q.get('py') || 0);
+      if (yawD || pitchD) camera.rotation.set(pitchD * Math.PI / 180, __spawn.dir + yawD * Math.PI / 180, 0);
     }
 
     // الضوء والسماء والضباب من عدة الأرض (patch 30): شمس كانون أول في لوس أنجلوس
@@ -267,6 +278,7 @@ async function main() {
     }
 
     const HIDE_RES = new URLSearchParams(location.search).get('nores') === '1';
+    const veg = createVegetationProvider({ seed: 707, shadow: true });
     const RES = createResidentialKit(kit, { seed: 31, basePath: '../ground/textures/res' });
     const resStats = { houses: 0, tris: 0, draws: 0 };
     for (const side of [-1, 1]) {
@@ -283,6 +295,69 @@ async function main() {
       resStats.draws += batch.stats.drawCalls;
     }
     window.__res = resStats;
+
+    // ---------------------------------------------------------------- الشجر على الرصيف
+    // الشجر من وحدة النباتات (veg-kit): صف واحد لكل جانب، في أحواض العدة الموجودة أصلاً،
+    // ببذرة ثابتة حتى يقع كل شجر في مكانه نفسه في كل بناء. الأنواع والإيقاع يختلفان
+    // بين الجانبين ومعهما بعض الأحواض الفارغة، فلا يقرأ الشارع كنمط متكرر.
+    const TREE_SEED = 707;
+    let tSeed = TREE_SEED >>> 0;
+    const trnd = () => { tSeed = (tSeed * 1664525 + 1013904223) >>> 0; return tSeed / 4294967296; };
+    const between = (a, b) => a + trnd() * (b - a);
+    const pick = (arr) => arr[Math.floor(trnd() * arr.length) % arr.length];
+    const pitInset = kit.lines.walkWidth * 0.62;          // مركز الحوض في العدة
+    const lampZs = kit.lines.lampZs;
+    const poleZs = kit.lines.poleZs;
+    const binZs = [];
+    for (let i = 0; i < 6; i++) if (i % 2 === 0) binZs.push(-120 + 30 + i * 33);   // صناديق الغرب فقط
+    const clearOf = (list, z, d) => !list.some((v) => Math.abs(v - z) < d);
+
+    const PALM_H = { mexicanFanPalm: [13, 19], canaryPalm: [9, 13] };
+    const TREE_H = { ficus: [8, 11], londonPlane: [12, 17], olive: [5, 7.5], magnolia: [7, 9.5] };
+    // شارع سكني في لوس أنجلوس: العريضات هي الأساس (فيكس، بلان، زيتون) والنخيل لمسة،
+    // لأن جذع النخلة قرب العين يقرأ أنبوبة، والفيكس هو اللي يقرأ شارعاً حقيقياً.
+    const RUNS = {
+      '-1': [['ficus', 'mexicanFanPalm'], ['londonPlane', 'ficus'], ['canaryPalm', 'ficus'], ['ficus', 'olive']],
+      '1': [['londonPlane', 'mexicanFanPalm'], ['ficus', 'canaryPalm'], ['olive', 'ficus'], ['mexicanFanPalm', 'londonPlane']],
+    };
+    const treeItems = [];
+    let pitsSkipped = 0;
+    for (const side of [-1, 1]) {
+      const pits = kit.lines.treePitZs;
+      let run = null;
+      for (let i = 0; i < pits.length; i++) {
+        const z0 = pits[i];
+        if (i % 4 === 0 || !run) run = pick(RUNS[String(side)]);       // كل أربعة أحواض إيقاع جديد
+        if (trnd() < 0.14) { pitsSkipped++; continue; }                  // حوض فارغ كما في الشارع
+        if (!clearOf(lampZs, z0, 1.9)) { pitsSkipped++; continue; }
+        if (side < 0 && (!clearOf(poleZs, z0, 2.0) || !clearOf(binZs, z0, 1.7))) { pitsSkipped++; continue; }
+        const kind = trnd() < 0.72 ? run[0] : run[1];
+        const spec = speciesOf(kind);
+        const [h0, h1] = PALM_H[kind] || TREE_H[kind] || [spec.defaultHeight, spec.defaultHeight];
+        const h = between(h0, h1);
+        const nominal = crownRadiusOf(spec);
+        const p = kit.onWalk(side, z0, pitInset + between(-0.1, 0.1));
+        treeItems.push({
+          kind,
+          // القاعدة تُغرز في تراب الحوض (٠٫١٤٦) لا على سطح الرصيف (٠٫١٨)، وإلا بدت الشجرة طائرة
+          x: p.x, y: kit.lines.walkTop - 0.035, z: p.z + between(-0.55, 0.55),
+          height: h,
+          radius: nominal * (h / spec.defaultHeight) * between(0.92, 1.06),
+          yaw: trnd() * Math.PI * 2,
+          tint: between(0.9, 1.08),
+          seed: Math.floor(trnd() * 1e6),
+        });
+      }
+    }
+    const walkTrees = veg(treeItems, { kit });
+    walkTrees.name = 'walk-trees';
+    kit.group.add(walkTrees);
+    window.__veg = {
+      trees: treeItems.length, pitsSkipped,
+      unknown: walkTrees.userData.unknownKinds,
+      stats: walkTrees.userData.stats(),
+      kinds: treeItems.reduce((m, t) => (m[t.kind] = (m[t.kind] || 0) + 1, m), {}),
+    };
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
@@ -531,7 +606,7 @@ async function main() {
       kit.update(dt, camera);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
+      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + (window.__veg ? window.__veg.trees + ' شجرة · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

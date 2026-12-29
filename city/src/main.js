@@ -532,13 +532,15 @@ async function init() {
   let last = performance.now();
   let acc = 0;
   app.frames = 0;
-  app.paused = new URLSearchParams(location.search).has('pause');
+  app.paused = false;
+  app.pauseAfter = new URLSearchParams(location.search).has('pause') ? 40 : 0;
   app.t0 = performance.now();
   app.fpsTarget = TARGET_FPS;
   (function loop(t) {
     requestAnimationFrame(loop);
     const now = typeof t === 'number' ? t : performance.now();
-    if (!app.ready || app.paused) { last = now; return; }
+    // ?pause=1 بيوقف الحلقة بعد ٤٠ فريم — عشان نصور الشاشة على جهاز مشغول
+    if (!app.ready || app.paused || (app.pauseAfter && app.frames >= app.pauseAfter)) { last = now; return; }
     acc += now - last;
     last = now;
     if (acc < FRAME_MS) return;

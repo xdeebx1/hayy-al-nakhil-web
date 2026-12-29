@@ -1,5 +1,5 @@
 // راوت الجيزة: كونتينر + موديول واحد. مفيش مشهد تاني على الصفحة.
-import { createGiza } from './giza/index.js';
+import { createGiza } from './src/giza/standalone.js';
 
 const root = document.getElementById('giza-root');
 const note = document.getElementById('giza-note');
@@ -17,7 +17,7 @@ try {
   const hour = parseFloat(q.get('h') ?? hash.get('h') ?? '');
   const view = q.get('view') ?? hash.get('view');
 
-  const app = createGiza({ width: innerWidth, height: innerHeight });
+  const app = createGiza({ width: innerWidth, height: innerHeight, basePath: '/assets/tex/giza' });
   app.mount(root);
   if (Number.isFinite(hour) && app.setHour) app.setHour(hour);
   if (view && app.setView) {

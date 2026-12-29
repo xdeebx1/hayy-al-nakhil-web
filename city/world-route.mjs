@@ -28,9 +28,20 @@ async function main() {
     scene.fog = new THREE.Fog(0xcfd8dc, 260, 1500);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
     camera.rotation.order = 'YXZ';
-    // نبدأ فوق الحي بزاوية ٣/٤ — الكاميرا على الأرض بتقع جوّه مبنى في حي حقيقي
-    camera.position.set(CENTRE[0] - 40, 34, CENTRE[1] - 62);
-    let yaw = 0.5, pitch = -0.34;
+    // الكاميرا على أقرب نقطة في شارع حقيقي، عشان أول فريم يبقى من الشارع مش من جوّه مبنى
+    let spawn = { x: CENTRE[0], z: CENTRE[1], dir: 0, best: 1e9 };
+    for (const s2 of streets) {
+      const line = s2.centreline || [];
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i], b = line[i + 1];
+        const d = Math.hypot(a[0] - CENTRE[0], a[1] - CENTRE[1]);
+        if (d < spawn.best) {
+          spawn = { x: a[0], z: a[1], dir: Math.atan2(b[0] - a[0], b[1] - a[1]), best: d };
+        }
+      }
+    }
+    camera.position.set(spawn.x, 1.7, spawn.z);
+    let yaw = spawn.dir, pitch = -0.02;
     camera.rotation.set(pitch, yaw, 0);
 
     scene.add(new THREE.HemisphereLight(0xd6e4ec, 0xb59b74, 1.4));

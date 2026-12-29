@@ -10,6 +10,11 @@ async function geo(path) {
   if (!r.ok) throw new Error(path + ' ' + r.status);
   return r.json();
 }
+async function fetchChunk(url) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  return r.arrayBuffer();
+}
 function parseChunk(buf) {
   const dv = new DataView(buf);
   const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
@@ -54,10 +59,11 @@ try {
   const chunkGroups = [];
   const available = man.chunks.filter((c) => c.files && c.files.near);
   for (const c of available) {
+   try {
     const g = new THREE.Group();
-    const near = parseChunk(await (await fetch('./geo/' + c.files.near.path)).arrayBuffer());
-    const mid = parseChunk(await (await fetch('./geo/' + c.files.middle.path)).arrayBuffer());
-    const far = parseChunk(await (await fetch('./geo/' + c.files.far.path)).arrayBuffer());
+    const near = parseChunk(await fetchChunk('./geo/' + c.files.near.path));
+    const mid = parseChunk(await fetchChunk('./geo/' + c.files.middle.path));
+    const far = parseChunk(await fetchChunk('./geo/' + c.files.far.path));
     const mNear = new THREE.Mesh(near, mats[0]);
     const mMid = new THREE.Mesh(mid, mats[1]);
     const mFar = new THREE.Mesh(far, mats[2]);
@@ -65,6 +71,7 @@ try {
     g.userData = { near: mNear, mid: mMid, far: mFar, c };
     scene.add(g);
     chunkGroups.push(g);
+   } catch (err) { /* شريحة مش موجودة في التسليم — بنكمل */ }
   }
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });

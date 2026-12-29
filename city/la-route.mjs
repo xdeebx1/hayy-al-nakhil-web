@@ -176,37 +176,30 @@ async function main() {
     rg.computeVertexNormals();
     scene.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x8a8781, roughness: 1 })));
 
-    // التوقف عند 7th و Figueroa: شارع حقيقي والأبراج قدامه
+    // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
     const q = new URLSearchParams(location.search);
-    const SPAWN = [-1245, -1493];      // 7th & Figueroa في إحداثيات القطع
-    const TOWER = [-876, -1240];
+    const SPAWN = [1884.8, 3356.8];
     let localElev = GROUND, be = 1e9;
     for (const b of buildings) {
-      const cx = b.pts[0][0], cz = b.pts[0][1];
+      const cx = (b.pts[0][0] + b.pts[1][0]) / 2, cz = (b.pts[0][1] + b.pts[1][1]) / 2;
       const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);
       if (d < be) { be = d; localElev = b.elev; }
     }
-    // نختار نقطة شارع مُثبت إنها بره كل بصمة — مش تخمين
-    let clear = null;
-    const near = buildings.filter((b) => Math.abs(b.pts[0][0] - SPAWN[0]) < 400 && Math.abs(b.pts[0][1] - SPAWN[1]) < 400);
+    // نتجه على طول أقرب شارع
+    let bd = 1e9, dir = 0;
     for (const e of edges) {
-      for (const ni of e.idx) {
-        const x = nodes[ni * 2], z = nodes[ni * 2 + 1];
-        if (Math.abs(x - SPAWN[0]) > 400 || Math.abs(z - SPAWN[1]) > 400) continue;
-        let blocked = false;
-        for (const b of near) { if (inside(b.pts, x, z)) { blocked = true; break; } }
-        if (!blocked) { clear = [x, z]; break; }
+      for (let i = 0; i < e.idx.length - 1; i++) {
+        const ax = nodes[e.idx[i] * 2], az = nodes[e.idx[i] * 2 + 1];
+        const bx = nodes[e.idx[i + 1] * 2], bz = nodes[e.idx[i + 1] * 2 + 1];
+        const d = Math.hypot(ax - SPAWN[0], az - SPAWN[1]);
+        if (d < bd) { bd = d; dir = Math.atan2(bx - ax, bz - az); }
       }
-      if (clear) break;
     }
-    if (clear) { SPAWN[0] = clear[0]; SPAWN[1] = clear[1]; }
-    // لو مفيش نقطة مضمونة، نرفع الكاميرا ٣٠ متر فوق الأرض المحلية بدل ما نقف جوّه حيط
-    camera.position.set(SPAWN[0], localElev + (clear ? 1.6 : 30), SPAWN[1]);
-    ground.position.y = localElev - 0.5;
-    camera.rotation.set(0.02, Math.atan2(TOWER[0] - SPAWN[0], TOWER[1] - SPAWN[1]), 0);
+    camera.position.set(SPAWN[0], localElev + 1.7, SPAWN[1]);
+    camera.rotation.set(0.0, dir, 0);
+    ground.position.y = localElev - 0.4;
 
     if (q.get('top') === '1') {
-      // نظرة عمودية على القطع كله: مقارنة مع المعاينة اللي عملها وكيل الداتا
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
       for (const b of buildings) for (const p2 of b.pts) {
         if (p2[0] < mnx) mnx = p2[0]; if (p2[0] > mxx) mxx = p2[0];
@@ -218,11 +211,10 @@ async function main() {
       oc.position.set(cx0, 3000, cz0);
       oc.lookAt(cx0, 0, cz0);
       oc.updateProjectionMatrix();
-      renderer.render(scene, oc);
-      const stop = Number(q.get('frames')) || 2;
       let k = 0;
+      const stop = Number(q.get('frames')) || 3;
       const again = () => { if (k++ < stop) { requestAnimationFrame(again); renderer.render(scene, oc); } };
-      requestAnimationFrame(again);
+      again();
       setHud('منظر عمودي · ' + buildings.length + ' مبنى · ' + edges.length + ' شارع' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
       return;

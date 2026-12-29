@@ -523,7 +523,8 @@ async function init() {
     sT = now;
     const info = renderer.info.render;
     stats.textContent = fps.toFixed(1) + ' fps  ' + (fps > 0 ? Math.round(1000 / fps) : 0) + ' ms\n' +
-      info.calls + ' calls  ' + (info.triangles / 1000).toFixed(0) + 'k tris';
+      info.calls + ' calls  ' + (info.triangles / 1000).toFixed(0) + 'k tris\n' +
+      (typeof __COMMIT__ !== 'undefined' ? __COMMIT__ : 'dev');
   }, 1000);
 
   // حارس: لو الفريمات وقفت والتاب مفتوح، الرسالة تظهر على الشاشة مش تسكت

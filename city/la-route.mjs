@@ -129,7 +129,8 @@ async function main() {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000),
       new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = GROUND;
+    // المستوى تحت الكاميرا مش الوسيط: لو الكاميرا تحت المستوى، السما بتبان من تحت الأرض
+    ground.position.y = 0;
     scene.add(ground);
 
     // مباني: نمرّر مرة واحدة، ونجمّع في ثلاث فئات ارتفاع
@@ -199,7 +200,9 @@ async function main() {
       if (clear) break;
     }
     if (clear) { SPAWN[0] = clear[0]; SPAWN[1] = clear[1]; }
-    camera.position.set(SPAWN[0], localElev + 1.6, SPAWN[1]);
+    // لو مفيش نقطة مضمونة، نرفع الكاميرا ٣٠ متر فوق الأرض المحلية بدل ما نقف جوّه حيط
+    camera.position.set(SPAWN[0], localElev + (clear ? 1.6 : 30), SPAWN[1]);
+    ground.position.y = localElev - 0.5;
     camera.rotation.set(0.02, Math.atan2(TOWER[0] - SPAWN[0], TOWER[1] - SPAWN[1]), 0);
 
     if (q.get('top') === '1') {

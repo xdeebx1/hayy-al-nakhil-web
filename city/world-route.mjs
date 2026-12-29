@@ -25,24 +25,6 @@ async function main() {
       .map((b) => ({ b, d: Math.hypot(b.centroid[0] - CENTRE[0], b.centroid[1] - CENTRE[1]) }))
       .sort((a, b) => a.d - b.d);
 
-    // نوقف في وسط المباني المولّدة نفسها، ونبصّ على طول أقرب شارع
-    let sx = 0, sz = 0, n = 0;
-    for (let i = 0; i < Math.min(NEAR, near.length); i++) { sx += near[i].b.centroid[0]; sz += near[i].b.centroid[1]; n++; }
-    if (n) {
-      camera.position.set(sx / n, 1.7, sz / n);
-      let bd = 1e9, bdir = yaw;
-      for (const s2 of streets) {
-        const line = s2.pts || s2.centreline || [];
-        for (let i = 0; i < line.length - 1; i++) {
-          const a = line[i], b = line[i + 1];
-          const d = Math.hypot(a[0] - sx / n, a[1] - sz / n);
-          if (d < bd) { bd = d; bdir = Math.atan2(b[0] - a[0], b[1] - a[1]); }
-        }
-      }
-      yaw = bdir;
-      camera.rotation.set(pitch, yaw, 0);
-    }
-
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(1);
     renderer.setSize(innerWidth, innerHeight);
@@ -83,7 +65,25 @@ async function main() {
     }
     camera.position.set(spawn.x, 1.7, spawn.z);
     let yaw = spawn.dir, pitch = -0.02;
-    camera.rotation.set(pitch, yaw, 0);
+    camera.rotation.set(pitch, yaw, 0);    // نوقف في وسط المباني المولّدة نفسها، ونبصّ على طول أقرب شارع
+    let sx = 0, sz = 0, n = 0;
+    for (let i = 0; i < Math.min(NEAR, near.length); i++) { sx += near[i].b.centroid[0]; sz += near[i].b.centroid[1]; n++; }
+    if (n) {
+      camera.position.set(sx / n, 1.7, sz / n);
+      let bd = 1e9, bdir = yaw;
+      for (const s2 of streets) {
+        const line = s2.pts || s2.centreline || [];
+        for (let i = 0; i < line.length - 1; i++) {
+          const a = line[i], b = line[i + 1];
+          const d = Math.hypot(a[0] - sx / n, a[1] - sz / n);
+          if (d < bd) { bd = d; bdir = Math.atan2(b[0] - a[0], b[1] - a[1]); }
+        }
+      }
+      yaw = bdir;
+      camera.rotation.set(pitch, yaw, 0);
+    }
+
+
 
     scene.add(new THREE.HemisphereLight(0xd6e4ec, 0xb59b74, 1.4));
     const sun = new THREE.DirectionalLight(0xfff0d8, 2.4);

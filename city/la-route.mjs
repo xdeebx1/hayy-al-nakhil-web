@@ -238,7 +238,7 @@ async function main() {
       scene, renderer, basePath: '../ground/textures',
       length: 160, roadWidth: SPAWN_W, walkWidth: 2.4, sidewalk: 'concrete',
     });
-    if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(1024, 1024);
+    if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(512, 512);
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م

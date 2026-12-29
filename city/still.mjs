@@ -17,7 +17,7 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 page.on('requestfailed', (r) => errs.push('requestfailed: ' + r.url().slice(-60)));
 await page.goto(URL_, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await sleep(WAIT);
-await page.screenshot({ path: OUT });
+await page.screenshot({ path: OUT, timeout: 100000 });
 const hud = await page.evaluate(() => {
   const el = document.getElementById('district-hud') || document.getElementById('stats');
   return el ? el.textContent : '';

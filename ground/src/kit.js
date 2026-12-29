@@ -591,7 +591,7 @@ export function createGroundKit(opts = {}) {
 
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;   // بنطلب التحديث بإيدينا، مش كل فريم
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.fog = new THREE.FogExp2(0xcfd8e0, 0.0034);
 

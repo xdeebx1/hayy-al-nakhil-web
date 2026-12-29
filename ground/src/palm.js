@@ -7,7 +7,6 @@ import * as THREE from 'three';
 //   const palms = createPalmRow(kit, { seed: 4, spacing: 11 });
 //   palm.userData.setLOD(camera.position.distanceTo(palm.position));
 
-// مواد مشتركة بين كل النخيل
 const MATCACHE = new Map();
 
 export function loadPalmTextures(basePath = 'textures/') {
@@ -141,18 +140,10 @@ export function createPalm(opts = {}) {
   let MS = MATCACHE.get(ck);
   if (!MS) {
     MS = {
-      green: new THREE.MeshStandardMaterial({
-        map: frondMap, color: 0xffffff, roughness: 0.86, metalness: 0,
-        alphaTest: 0.42, side: THREE.DoubleSide, transparent: false,
-      }),
-      dry: new THREE.MeshStandardMaterial({
-        map: frondMap, color: 0x9a8158, roughness: 0.95, metalness: 0,
-        alphaTest: 0.42, side: THREE.DoubleSide, transparent: false,
-      }),
+      green: new THREE.MeshStandardMaterial({ map: frondMap, color: 0xffffff, roughness: 0.86, metalness: 0, alphaTest: 0.42, side: THREE.DoubleSide, transparent: false }),
+      dry: new THREE.MeshStandardMaterial({ map: frondMap, color: 0x9a8158, roughness: 0.95, metalness: 0, alphaTest: 0.42, side: THREE.DoubleSide, transparent: false }),
       bootMat: new THREE.MeshStandardMaterial({ color: 0x322a20, roughness: 1.0, metalness: 0 }),
-      trunkMat: new THREE.MeshStandardMaterial({
-        map: trunkMap, color: 0x9d8a70, roughness: 0.95, metalness: 0,
-      }),
+      trunkMat: new THREE.MeshStandardMaterial({ map: trunkMap, color: 0x9d8a70, roughness: 0.95, metalness: 0 }),
     };
     MATCACHE.set(ck, MS);
   }

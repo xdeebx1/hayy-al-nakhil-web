@@ -149,6 +149,9 @@ export function createShopfrontStrip(kit, opts = {}) {
   });
   let unitIndex = 0;
 
+  // stall risers and their capping boards, collected per finish and flushed into instanced meshes
+  const riserParts = { boards: [], tile: [], plaster: [], timber: [], metal: [] };
+  const capParts = { timber: [], painted: [], metal: [] };
   const reflections = [];
   const unitInfo = [];          // boundaries, door and sign height, so props can mount things where they belong
   let z = z0;
@@ -258,32 +261,25 @@ export function createShopfrontStrip(kit, opts = {}) {
 
     // stall riser: the band between the plinth and the window sill, which is the surface you read
     // at eye height and the one that used to repeat as the same green panel in a timber frame.
+    // Collected here and flushed into instanced meshes after the loop, so the whole strip is one
+    // draw call per finish instead of two or three meshes per unit. The variation is kept as a
+    // per-instance colour, which is what an InstancedMesh carries anyway.
     const riserKind = nextRiser();
     const riserTop = 1.02;
-    const riserMat = riserKind === 'tile'
-      ? new THREE.MeshStandardMaterial({ map: T.tiles, color: new THREE.Color(nextPaint()), roughness: 0.55, metalness: 0.05 })
-      : riserKind === 'timber'
-        ? new THREE.MeshStandardMaterial({ color: new THREE.Color(pick(['#4a3a2c', '#3f3328', '#5a4632'])), roughness: 0.9, metalness: 0 })
-        : riserKind === 'metal'
-          ? new THREE.MeshStandardMaterial({ map: T.shutter, color: new THREE.Color(pick(['#8f8b83', '#6e7a74', '#7c6a58'])), roughness: 0.7, metalness: 0.35 })
-          : riserKind === 'plaster'
-            ? new THREE.MeshStandardMaterial({ map: T.plaster, color: paint.clone().multiplyScalar(0.86), roughness: 0.95, metalness: 0 })
-            : new THREE.MeshStandardMaterial({ color: paint.clone().multiplyScalar(0.8).lerp(new THREE.Color('#2e2a24'), 0.25), roughness: 0.92, metalness: 0 });
+    const riserCol = riserKind === 'tile' ? new THREE.Color(nextPaint())
+      : riserKind === 'timber' ? new THREE.Color(pick(['#4a3a2c', '#3f3328', '#5a4632']))
+        : riserKind === 'metal' ? new THREE.Color(pick(['#8f8b83', '#6e7a74', '#7c6a58']))
+          : riserKind === 'plaster' ? paint.clone().multiplyScalar(0.86)
+            : paint.clone().multiplyScalar(0.8).lerp(new THREE.Color('#2e2a24'), 0.25);
     // two segments, either side of the doorway, so the riser never closes off a door
     const gapA = doorZ - doorW / 2 - 0.12, gapB = doorZ + doorW / 2 + 0.12;
     for (const [za, zb] of [[z + 0.02, gapA], [gapB, z + w - 0.02]]) {
       const len = zb - za;
       if (len < 0.25) continue;
-      const riser = new THREE.Mesh(new THREE.BoxGeometry(0.03, riserTop - 0.4, len), riserMat);
-      riser.position.set(faceX + dir * 0.015, 0.4 + (riserTop - 0.4) / 2, za + len / 2);
-      riser.receiveShadow = true;
-      unit.add(riser);
+      riserParts[riserKind].push({ x: faceX + dir * 0.015, y: 0.4 + (riserTop - 0.4) / 2, z: za + len / 2, h: riserTop - 0.4, len, col: riserCol });
       if (riserKind === 'boards' || riserKind === 'tile') {
         // a capping board on top of the riser, so it reads as a shopfront base and not a painted wall
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, len), trimMat);
-        cap.position.set(faceX + dir * 0.03, riserTop + 0.02, za + len / 2);
-        cap.castShadow = true;
-        unit.add(cap);
+        capParts[trimScheme].push({ x: faceX + dir * 0.03, y: riserTop + 0.02, z: za + len / 2, len, col: trimMat.color });
       }
     }
 
@@ -473,6 +469,58 @@ export function createShopfrontStrip(kit, opts = {}) {
 
     group.add(unit);
     z += w + 0.1 + rnd() * 0.22;
+  }
+
+  // ---- flush the stall risers and capping boards into instanced meshes
+  const dummy = new THREE.Object3D();
+  const riserGeo = new THREE.BoxGeometry(1, 1, 1);
+  const riserFinishMat = {
+    boards: new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }),
+    tile: new THREE.MeshStandardMaterial({ map: T.tiles, roughness: 0.55, metalness: 0.05 }),
+    plaster: new THREE.MeshStandardMaterial({ map: T.plaster, roughness: 0.95, metalness: 0 }),
+    timber: new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }),
+    metal: new THREE.MeshStandardMaterial({ map: T.shutter, roughness: 0.7, metalness: 0.35 }),
+  };
+  for (const k of Object.keys(riserParts)) {
+    const list = riserParts[k];
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(riserGeo, riserFinishMat[k], list.length);
+    list.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.03, p.h, p.len);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      im.setColorAt(i, p.col);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.receiveShadow = true;
+    im.name = 'stall-riser-' + k;
+    group.add(im);
+  }
+  const capFinishMat = {
+    timber: new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }),
+    painted: new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }),
+    metal: new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.5 }),
+  };
+  for (const k of Object.keys(capParts)) {
+    const list = capParts[k];
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(riserGeo, capFinishMat[k], list.length);
+    list.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.09, 0.05, p.len);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+      im.setColorAt(i, p.col);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.castShadow = true;
+    im.name = 'riser-cap-' + k;
+    group.add(im);
   }
 
   group.userData.side = side;

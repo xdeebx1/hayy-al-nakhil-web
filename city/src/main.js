@@ -129,12 +129,15 @@ async function init() {
   const bn = makeBench(mats); bn.position.set(-3.2, WALK_H, -(ROAD_HALF + 1.6)); world.add(bn);
   const ch = makeChair(mats); ch.position.set(6.4, WALK_H, ROAD_HALF + 1.5); ch.rotation.y = -0.5; world.add(ch);
 
+  const CARS_ON = false;   // العربيات القديمة من الحزمة اتشالت — هنبني عربيات حديثة بالكود
   const car = createCarMesh(0x2f6f8f).group;
+  car.visible = CARS_ON;
   car.position.set(11.5, kit.lines.roadY, ROAD_HALF - 1.1);
   car.rotation.y = Math.PI / 2;
   car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   world.add(car);
   const car2 = createCarMesh(0xb6302c).group;
+  car2.visible = CARS_ON;
   car2.position.set(-16.5, kit.lines.roadY, -(ROAD_HALF - 1.1));
   car2.rotation.y = -Math.PI / 2;
   car2.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

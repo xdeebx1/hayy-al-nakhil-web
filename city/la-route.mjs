@@ -1,6 +1,7 @@
 // لوس أنجلوس الحقيقية: بصمات بارتفاعات مقيسة وشبكة شوارع بعرضها الحقيقي.
 import * as THREE from 'three';
 import { createGroundKit } from '../ground/src/kit.js';
+import { planStrips } from './la-strips.mjs';
 import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
@@ -256,6 +257,30 @@ async function main() {
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
     kit.group.position.set(SPAWN[0], HF.at(SPAWN[0], SPAWN[1]), SPAWN[1]);
     kit.group.rotation.y = dir;
+
+    // ---------------------------------------------------------------- شرائط الشارع (?strips=1)
+    // العدة صارت تُشارك الإضاءة (patch 33)، فصار ممكناً شريط لكل مقطع مستقيم على شارع الوقوف
+    const extraKits = [];
+    if (q.get('strips') === '1') {
+      const plan = planStrips({ nodes, edges, widths, spawn: SPAWN });
+      for (const st of plan) {
+        if (Math.hypot(st.x - SPAWN[0], st.z - SPAWN[1]) < 40) continue;   // الشريط الأول هو الشريط الأساسي
+        const k2 = createGroundKit({
+          scene, renderer, basePath: '../ground/textures',
+          length: Math.max(24, Math.round(st.length)), roadWidth: Math.max(6, st.width),
+          walkWidth: 4.2, sidewalk: 'concrete', share: kit, textures: kit.textures,
+        });
+        const g2 = k2.group.getObjectByName('ground');
+        if (g2) g2.visible = false;
+        k2.group.position.set(st.x, HF.at(st.x, st.z), st.z);
+        k2.group.rotation.y = st.angle;
+        extraKits.push(k2);
+      }
+      window.__strips = {
+        planned: plan.length, built: extraKits.length,
+        plan: plan.map((s2) => ({ len: Math.round(s2.length), w: +s2.width.toFixed(1), d: Math.round(s2.fromSpawn) })),
+      };
+    }
 
     // العدة تبني مقطعاً مستقيماً واحداً بطول ٢٤٠ م على محور الشارع؛ ما بعد ذلك يبقى شرائطنا
     const KIT_R = 120;
@@ -632,6 +657,7 @@ async function main() {
       camera.position.z += (-c * f - s * r) * sp * dt;
       camera.rotation.set(pitch, yaw, 0);
       kit.update(dt, camera);
+      for (const k2 of extraKits) k2.update(dt, camera);
       renderer.render(scene, camera);
       frames++;
       if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + (window.__veg ? window.__veg.trees + ' شجرة · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +

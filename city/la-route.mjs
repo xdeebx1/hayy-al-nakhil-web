@@ -4,6 +4,7 @@ import { createGroundKit } from '../ground/src/kit.js';
 import { TIME_PRESETS } from '../ground/src/lighting.js';
 import { planStrips } from './la-strips.mjs';
 import { buildFacades } from './la-facades.mjs';
+import { pbr, setTile, albedo, skyEnv } from './la-tex.mjs';
 import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
@@ -83,8 +84,9 @@ function parseWidths(b) {
 }
 
 function prismGeo(pts, h, y0) {
-  // سقف + جدران، مثلثات مباشرة — أسرع من ExtrudeGeometry لعشرات الآلاف
-  const pos = [];
+  // سقف + جدران، مثلثات مباشرة — أسرع من ExtrudeGeometry لعشرات الآلاف.
+  // مع إحداثيات نسيج بالأمتار حتى تتكرر خامة الجدار بمقياس حقيقي على كل مبنى.
+  const pos = [], uv = [];
   const n = pts.length;
   let area = 0;
   for (let i = 0; i < n; i++) {
@@ -92,18 +94,28 @@ function prismGeo(pts, h, y0) {
     area += p[0] * q[1] - q[0] * p[1];
   }
   const sgn = area < 0 ? -1 : 1;
+  const T = 0.25;                                  // تكرار الخامة كل ٤ م
   for (let i = 1; i < n - 1; i++) {
     const a = pts[0], b = pts[i], c = pts[i + 1];
     if (sgn > 0) pos.push(a[0], y0 + h, a[1], b[0], y0 + h, b[1], c[0], y0 + h, c[1]);
     else pos.push(a[0], y0 + h, a[1], c[0], y0 + h, c[1], b[0], y0 + h, b[1]);
+    uv.push(a[0] * T, a[1] * T, b[0] * T, b[1] * T, c[0] * T, c[1] * T);
   }
+  let run = 0;
   for (let i = 0; i < n; i++) {
     const p = pts[i], q = pts[(i + 1) % n];
+    const seg = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const u0 = run * T, u1 = (run + seg) * T;
+    const v0 = y0 * T, v1 = (y0 + h) * T;
     pos.push(p[0], y0, p[1], q[0], y0, q[1], q[0], y0 + h, q[1]);
+    uv.push(u0, v0, u1, v0, u1, v1);
     pos.push(p[0], y0, p[1], q[0], y0 + h, q[1], p[0], y0 + h, p[1]);
+    uv.push(u0, v0, u1, v1, u0, v1);
+    run += seg;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   return g;
 }
@@ -231,6 +243,9 @@ async function main() {
     const LIGHT_FALLBACK = 0xcddbe8;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xcddbe8);
+    // بيئة انعكاس من سماء مرسومة: الزجاج والمعدن يأخذان لون السماء بدل أسود مسطح
+    const __env = skyEnv(renderer);
+    scene.environment = __env;
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 12000);
     camera.rotation.order = 'YXZ';
     if (typeof __spawn !== 'undefined') {
@@ -318,6 +333,7 @@ async function main() {
     const veg = createVegetationProvider({ seed: 707, shadow: true });
     const RES = createResidentialKit(kit, { seed: 31, basePath: '../ground/textures/res' });
     const resStats = { houses: 0, tris: 0, draws: 0 };
+    const houseBoxes = [];
     for (const side of [-1, 1]) {
       const batch = RES.createBatch();
       batch.fillRow({ side, z0: -108, z1: 108, lots: 13, setback: 6.0, seed: 31 + side * 17, lotWidth: 15 });
@@ -325,6 +341,15 @@ async function main() {
       // مسطحات العشب/التراب في الوحدة تمتد على الطريق؛ نطفيها ونتّكئ على سطح الأرض عندنا
       // مسطحات العشب والتراب في الوحدة تمتد على الطريق، نطفيها
       built.position.x = side * 5.0;   // البيت يتراجع عن حدّ الرصيف: صحنه كان يمتد على الطريق
+      built.updateMatrixWorld(true);
+      for (const hg of built.children) {
+        if (!hg.isObject3D || !hg.children || !hg.children.length) continue;
+        const bb2 = new THREE.Box3().setFromObject(hg);
+        if (bb2.isEmpty()) continue;
+        const c1 = kit.group.worldToLocal(bb2.min.clone());
+        const c2 = kit.group.worldToLocal(bb2.max.clone());
+        houseBoxes.push({ x0: Math.min(c1.x, c2.x), x1: Math.max(c1.x, c2.x), z0: Math.min(c1.z, c2.z), z1: Math.max(c1.z, c2.z), y0: Math.min(c1.y, c2.y), y1: Math.max(c1.y, c2.y) });
+      }
       built.visible = !HIDE_RES;
       kit.group.add(built);
       resStats.houses += batch.stats.houses;
@@ -448,13 +473,14 @@ async function main() {
     scene.add(ground);
 
     // مباني: نمرّر مرة واحدة، ونجمّع في ثلاث فئات ارتفاع
-    const buckets = [[], [], []];
-    let maxH = 0;
+    const buckets = [[], [], [], []];
+    let maxH = 0, lowIdx = 0;
     for (const b of buildings) {
       if (b.pts.length < 3) continue;
       const h = Math.max(2.5, Math.min(b.h, 320));
       maxH = Math.max(maxH, h);
-      const k = h > 60 ? 2 : h > 18 ? 1 : 0;
+      // عائلات الخامة: بياض/دهان وطوب للواطئ، خرسانة للمتوسط، خرسانة داكنة للعالي
+      const k = h > 60 ? 3 : h > 18 ? 2 : ((lowIdx++ & 1) ? 1 : 0);
       let cx = 0, cz = 0;
       for (const p of b.pts) { cx += p[0]; cz += p[1]; }
       cx /= b.pts.length; cz /= b.pts.length;
@@ -462,20 +488,63 @@ async function main() {
       const base = Math.min(b.elev || GROUND, HF.at(cx, cz)) - 2.5;
       buckets[k].push(prismGeo(b.pts, top - base, base));
     }
-    const colors = [0xd6c8b0, 0xc8b79c, 0x8f9aa6];
+    // ثلاث عائلات لونية، وكل مبنى يأخذ ظلاً مختلفاً داخلها، مع خامة جدار حقيقية
+    // (خريطة لون + نتوء + خشونة) بدل اللون المسطح.
+    const colors = [0xf2e8d6, 0xf4eae0, 0xece2ce, 0xe6dfd0];
+    const wallSets = [
+      setTile(pbr('Plaster001'), 0.25, 2.0),
+      setTile(pbr('Bricks023'), 0.25, 1.8),
+      setTile(pbr('Concrete034'), 0.25, 2.6),
+      setTile(pbr('Concrete048'), 0.25, 3.2),
+    ];
+    const wallMats = wallSets.map((s2) => new THREE.MeshStandardMaterial({
+      map: s2.map, normalMap: s2.normalMap, roughnessMap: s2.roughnessMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      vertexColors: true, roughness: 1.0, metalness: 0, flatShading: false, envMapIntensity: 0.16,
+    }));
     buckets.forEach((geos, i) => {
       if (!geos.length) return;
       let n = 0;
       for (const g of geos) n += g.attributes.position.count;
       const pos = new Float32Array(n * 3);
-      let o = 0;
-      for (const g of geos) { pos.set(g.attributes.position.array, o); o += g.attributes.position.array.length; }
+      const uv = new Float32Array(n * 2);
+      const col = new Float32Array(n * 3);
+      let o = 0, ou = 0;
+      const base = new THREE.Color(colors[i]);
+      for (const g of geos) {
+        pos.set(g.attributes.position.array, o);
+        uv.set(g.attributes.uv.array, ou);
+        // ظل لكل مبنى: تفاوت في القيمة وصبغة خفيفة
+        const tint = 0.80 + Math.random() * 0.34;
+        const warm = (Math.random() - 0.5) * 0.10;
+        const r = Math.min(1, base.r * tint * (1 + warm));
+        const gg = Math.min(1, base.g * tint);
+        const b = Math.min(1, base.b * tint * (1 - warm));
+        const cnt = g.attributes.position.count;
+        const pa = g.attributes.position.array;
+        let ymin = 1e9, ymax = -1e9;
+        for (let k = 1; k < pa.length; k += 3) { const y = pa[k]; if (y < ymin) ymin = y; if (y > ymax) ymax = y; }
+        const span = Math.max(1, ymax - ymin);
+        for (let k = 0; k < cnt; k++) {
+          // وسخ الأرضية عند القاعدة، وتلطّخ خفيف تحت الإفريز — التدرّج يقرأ الحجم
+          const t = (pa[k * 3 + 1] - ymin) / span;
+          const grime = 0.80 + 0.20 * Math.min(1, t / 0.12);
+          const top = 1 - 0.07 * Math.max(0, (t - 0.84) / 0.16);
+          const f = grime * top;
+          col[(o / 3 + k) * 3] = r * f; col[(o / 3 + k) * 3 + 1] = gg * f; col[(o / 3 + k) * 3 + 2] = b * f;
+        }
+        o += g.attributes.position.array.length;
+        ou += g.attributes.uv.array.length;
+      }
       const merged = new THREE.BufferGeometry();
       merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
       merged.computeVertexNormals();
-      const bm = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.95, flatShading: true }));
+      const bm = new THREE.Mesh(merged, wallMats[i]);
       bm.castShadow = true;
       bm.receiveShadow = true;
+      bm.name = 'city-mass-' + i;
       scene.add(bm);
     });
 
@@ -483,6 +552,10 @@ async function main() {
     if (q.get('facades') !== '0') {
       const fac = buildFacades({ buildings, spawn: SPAWN, radius: Number(q.get('facr') || 150), ground: GROUND });
       scene.add(fac);
+      // جدران البيوت الجانبية: نفس الواجهة على الوجهين المتعامدين مع الشارع
+      const facH = buildFacades({ buildings: [], houses: houseBoxes, spawn: [0, 0], radius: 1e9, ground: 0, kitSpace: true });
+      kit.group.add(facH);
+      window.__facadesHouses = facH.userData.stats;
       window.__facades = fac.userData.stats;
     }
 
@@ -495,13 +568,12 @@ async function main() {
       t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
       return t;
     };
+    // خامات الشارع من ambientCG: أسفلت مصوَّر، خرسانة البردرة، بلاط الرصيف — بنتوء وخشونة
+    const asph = pbr('Asphalt012'), kerbT = pbr('Concrete048'), walkT = pbr('PavingStones070');
     const TEX = {
-      asphalt: loadTex('asphalt_albedo_1024.png', true),
-      asphaltN: loadTex('asphalt_normal_1024.png', false),
-      asphaltR: loadTex('asphalt_rough_1024.png', false),
-      concrete: loadTex('concrete_512.png', true),
-      concreteN: loadTex('concrete_normal_512.png', false),
-      paver: loadTex('paver_grain_256.png', true),
+      asphalt: asph.map, asphaltN: asph.normalMap, asphaltR: asph.roughnessMap,
+      concrete: kerbT.map, concreteN: kerbT.normalMap, concreteR: kerbT.roughnessMap,
+      paver: walkT.map, paverN: walkT.normalMap, paverR: walkT.roughnessMap,
     };
     const KERB_H = 0.16, KERB_W = 0.15, WALK_W = 2.4;   // من عدة الأرض: 0.16 / 0.15، والرصيف 2.4 م
     const ASPHALT_M = 7.0;        // metres per asphalt texture tile
@@ -587,23 +659,24 @@ async function main() {
 
     const roadMat = new THREE.MeshStandardMaterial({
       map: TEX.asphalt, normalMap: TEX.asphaltN, roughnessMap: TEX.asphaltR,
-      color: 0xffffff, roughness: 1.0, metalness: 0, envMapIntensity: 0.35,
+      color: 0xb3aea6, roughness: 1.0, metalness: 0, envMapIntensity: 0.30,
       side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     });
-    TEX.asphaltN.repeat.set(1, 1);
+    // UV بالأمتار: الأسفلت كل ٧ م، البردرة ١٫٢ م، البلاطة ١٫٤ م — التكرار يبقى ١
+    if (roadMat.normalMap) roadMat.normalScale.set(0.6, 0.6);
     const roadMesh = mkMesh(roadPos, roadUv, roadMat);
     scene.add(roadMesh);
 
     const kerbMat = new THREE.MeshStandardMaterial({
-      map: TEX.concrete, normalMap: TEX.concreteN, color: 0xd8d3c9, roughness: 0.86, metalness: 0,
-      envMapIntensity: 0.5, side: THREE.DoubleSide,
+      map: TEX.concrete, normalMap: TEX.concreteN, roughnessMap: TEX.concreteR,
+      color: 0xd8d3c9, roughness: 0.9, metalness: 0, envMapIntensity: 0.35, side: THREE.DoubleSide,
     });
     scene.add(mkMesh(kerbPos, kerbUv, kerbMat));
 
     // رصيف: خرسانة دافئة، مش باردة — الرمادي المزرق يقرأ بنفسجياً تحت سما بارد
     const walkMat = new THREE.MeshStandardMaterial({
-      map: TEX.paver, color: 0xc9c0b2, roughness: 0.94, metalness: 0,
-      envMapIntensity: 0.3, side: THREE.DoubleSide,
+      map: TEX.paver, normalMap: TEX.paverN, roughnessMap: TEX.paverR,
+      color: 0xcac1b3, roughness: 0.95, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide,
     });
     scene.add(mkMesh(walkPos, walkUv, walkMat));
 

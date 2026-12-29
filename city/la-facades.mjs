@@ -26,11 +26,66 @@ function boxInto(out, cx, cy, cz, sx, sy, sz, nx, nz, ox, oz) {
   q([ax, y1, az], [bx, y1, bz], [cx2, y1, cz2], [dx, y1, dz]);
 }
 
-export function buildFacades({ buildings, spawn, radius = 150, ground = 0 }) {
-  const frame = [], glass = [], trim = [], door = [];
+export function buildFacades({ buildings = [], houses = null, spawn, radius = 150, ground = 0, kitSpace = false }) {
+  const frame = [], glass = [], trim = [], door = [], shadow = [];
   let near = 0, windows = 0, storeys = 0;
 
   const rndAt = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  // بيوت المجموعة السكنية: واجهة على الجانبين المتعامدين مع الشارع حتى لا يبقى جدار أملس
+  if (houses && houses.length) {
+    for (let hi = 0; hi < houses.length; hi++) {
+      const hb = houses[hi];
+      const hh = hb.y1 - hb.y0;
+      if (hh < 2.5) continue;
+      const storeyH2 = 3.3, groundH2 = 3.0;
+      const floors2 = Math.max(0, Math.floor((hh - groundH2) / storeyH2));
+      // الوجوه الأمامية والخلفية (عمودها ±x): نوافذ الطوابق العليا فقط، فالطابق الأرضي للعدة
+      for (const [nx2, xFace] of [[-1, hb.x0], [1, hb.x1]]) {
+        const lz = hb.z1 - hb.z0;
+        if (lz < 3) continue;
+        const colsX = Math.max(1, Math.floor((lz - 1.4) / 3.1));
+        for (let f = 0; f < Math.max(1, floors2); f++) {
+          const y = hb.y0 + groundH2 + f * storeyH2 + 1.0;
+          if (y > hb.y1 - 1.0) continue;
+          for (let c = 0; c < colsX; c++) {
+            const t = (c + 0.5) / colsX;
+            const wz2 = hb.z0 + lz * t;
+            const ww = 0.95 + rndAt(hi * 23 + f * 7 + c) * 0.25, wh = 1.3;
+            boxInto(glass, xFace - nx2 * 0.09, y, wz2, ww, wh, 0.04, nx2, 0);
+            boxInto(frame, xFace + nx2 * 0.02, y + wh / 2 + 0.06, wz2, ww + 0.24, 0.12, 0.10, nx2, 0);
+            boxInto(frame, xFace + nx2 * 0.02, y - wh / 2 - 0.06, wz2, ww + 0.24, 0.12, 0.10, nx2, 0);
+            boxInto(trim, xFace + nx2 * 0.06, y - wh / 2 - 0.10, wz2, ww + 0.26, 0.09, 0.22, nx2, 0);
+            boxInto(shadow, xFace + nx2 * 0.012, y - wh / 2 - 0.30, wz2, ww + 0.22, 0.34, 0.02, nx2, 0);
+            windows++;
+          }
+        }
+      }
+      for (const [nz, zFace] of [[-1, hb.z0], [1, hb.z1]]) {
+        const len = hb.x1 - hb.x0;
+        if (len < 3) continue;
+        const cols = Math.max(1, Math.floor((len - 1.4) / 3.1));
+        for (let f = 0; f < Math.max(1, floors2); f++) {
+          const y = hb.y0 + groundH2 + f * storeyH2 + 1.0;
+          if (y > hb.y1 - 1.0) continue;
+          for (let c = 0; c < cols; c++) {
+            const t = (c + 0.5) / cols;
+            const wx2 = hb.x0 + len * t;
+            const ww = 0.95 + rndAt(hi * 19 + f * 5 + c) * 0.25, wh = 1.3;
+            boxInto(glass, wx2, y, zFace - nz * 0.09, ww, wh, 0.04, 0, nz);
+            boxInto(frame, wx2, y + wh / 2 + 0.06, zFace + nz * 0.02, ww + 0.24, 0.12, 0.10, 0, nz);
+            boxInto(frame, wx2, y - wh / 2 - 0.06, zFace + nz * 0.02, ww + 0.24, 0.12, 0.10, 0, nz);
+            boxInto(frame, wx2 - (ww / 2 + 0.06), y, zFace + nz * 0.02, 0.12, wh + 0.12, 0.10, 0, nz);
+            boxInto(frame, wx2 + (ww / 2 + 0.06), y, zFace + nz * 0.02, 0.12, wh + 0.12, 0.10, 0, nz);
+            boxInto(trim, wx2, y - wh / 2 - 0.10, zFace + nz * 0.06, ww + 0.26, 0.09, 0.22, 0, nz);
+            boxInto(shadow, wx2, y - wh / 2 - 0.30, zFace + nz * 0.012, ww + 0.22, 0.34, 0.02, 0, nz);
+            windows++;
+          }
+        }
+      }
+      near++;
+    }
+  }
 
   for (let bi = 0; bi < buildings.length; bi++) {
     const b = buildings[bi];
@@ -95,12 +150,13 @@ export function buildFacades({ buildings, spawn, radius = 150, ground = 0 }) {
           // زجاج غائر ٨ سم داخل الجدار
           boxInto(glass, wx2 - nx * 0.09, y, wz2 - nz * 0.09, ww, wh, 0.04, nx, nz);
           // إطار حول الفتحة
-          boxInto(frame, wx2 + nx * 0.01, y + wh / 2 + 0.04, wz2 + nz * 0.01, ww + 0.14, 0.08, 0.06, nx, nz);
-          boxInto(frame, wx2 + nx * 0.01, y - wh / 2 - 0.04, wz2 + nz * 0.01, ww + 0.14, 0.08, 0.06, nx, nz);
-          boxInto(frame, wx2 + nx * 0.01 - (wx / len) * (ww / 2 + 0.04), y, wz2 + nz * 0.01 - (wz / len) * (ww / 2 + 0.04), 0.08, wh, 0.06, nx, nz);
-          boxInto(frame, wx2 + nx * 0.01 + (wx / len) * (ww / 2 + 0.04), y, wz2 + nz * 0.01 + (wz / len) * (ww / 2 + 0.04), 0.08, wh, 0.06, nx, nz);
-          // عتبة نافذة
-          boxInto(trim, wx2 + nx * 0.05, y - wh / 2 - 0.10, wz2 + nz * 0.05, ww + 0.2, 0.07, 0.18, nx, nz);
+          boxInto(frame, wx2 + nx * 0.02, y + wh / 2 + 0.06, wz2 + nz * 0.02, ww + 0.24, 0.12, 0.10, nx, nz);
+          boxInto(frame, wx2 + nx * 0.02, y - wh / 2 - 0.06, wz2 + nz * 0.02, ww + 0.24, 0.12, 0.10, nx, nz);
+          boxInto(frame, wx2 + nx * 0.02 - (wx / len) * (ww / 2 + 0.06), y, wz2 + nz * 0.02 - (wz / len) * (ww / 2 + 0.06), 0.12, wh + 0.12, 0.10, nx, nz);
+          boxInto(frame, wx2 + nx * 0.02 + (wx / len) * (ww / 2 + 0.06), y, wz2 + nz * 0.02 + (wz / len) * (ww / 2 + 0.06), 0.12, wh + 0.12, 0.10, nx, nz);
+          // عتبة نافذة + ظل تحتها
+          boxInto(trim, wx2 + nx * 0.06, y - wh / 2 - 0.10, wz2 + nz * 0.06, ww + 0.26, 0.09, 0.22, nx, nz);
+          boxInto(shadow, wx2 + nx * 0.012, y - wh / 2 - 0.30, wz2 + nz * 0.012, ww + 0.22, 0.34, 0.02, nx, nz);
           windows++;
         }
       }
@@ -162,6 +218,7 @@ export function buildFacades({ buildings, spawn, radius = 150, ground = 0 }) {
     if (!arr.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    if (arr.__colors) g.setAttribute('color', new THREE.Float32BufferAttribute(arr.__colors, 3));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
     m.name = name;
@@ -172,12 +229,30 @@ export function buildFacades({ buildings, spawn, radius = 150, ground = 0 }) {
 
   const group = new THREE.Group();
   group.name = 'city-facades';
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x2b3540, roughness: 0.18, metalness: 0.35, envMapIntensity: 1.1 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xd8d2c6, roughness: 0.72, metalness: 0 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xbdb3a2, roughness: 0.85, metalness: 0 });
+  // زجاج: عازل بلمعة عالية يأخذ انعكاس السماء من بيئة المشهد، ووجهاه مرئيان حتى لا يقرأ أسود
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x8ea6b6, roughness: 0.14, metalness: 0.28, envMapIntensity: 1.1,
+    side: THREE.DoubleSide, vertexColors: true,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xe6e0d3, roughness: 0.55, metalness: 0, envMapIntensity: 0.4 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xcac0ae, roughness: 0.8, metalness: 0 });
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x3a332b });
   const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3f34, roughness: 0.7, metalness: 0 });
 
-  for (const [arr, mat, name] of [[glass, glassMat, 'facade-glass'], [frame, frameMat, 'facade-frame'], [trim, trimMat, 'facade-trim'], [door, doorMat, 'facade-door']]) {
+  // تدرّج انعكاس: الزجاج الأعلى يأخذ سما أعلى، والأرضي يبقى أعمق
+  if (glass.length) {
+    let mn = 1e9, mx = -1e9;
+    for (let i = 1; i < glass.length; i += 3) { const y = glass[i]; if (y < mn) mn = y; if (y > mx) mx = y; }
+    const span = Math.max(1, mx - mn);
+    const gc = new Float32Array(glass.length);
+    for (let i = 1; i < glass.length; i += 3) {
+      const t = Math.min(1, Math.max(0, (glass[i] - mn) / span));
+      const v = 0.42 + 0.86 * Math.pow(t, 0.7);
+      gc[i - 1] = v * 0.97; gc[i] = v * 0.99; gc[i + 1] = v;
+    }
+    glass.__colors = gc;
+  }
+  for (const [arr, mat, name] of [[glass, glassMat, 'facade-glass'], [frame, frameMat, 'facade-frame'], [trim, trimMat, 'facade-trim'], [door, doorMat, 'facade-door'], [shadow, shadowMat, 'facade-sillshadow']]) {
     const m = mk(arr, mat, name);
     if (m) group.add(m);
   }

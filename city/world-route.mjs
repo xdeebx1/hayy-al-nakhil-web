@@ -45,9 +45,9 @@ async function main() {
       for (let i = 0; i < line.length - 1; i++) {
         const a = line[i], b = line[i + 1];
         len += Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (Math.hypot(a[0] - CENTRE[0], a[1] - CENTRE[1]) < MID * 0.5) hit = true;
+        if (Math.hypot(a[0] - CENTRE[0], a[1] - CENTRE[1]) < 260) hit = true;
       }
-      if (!hit || len <= bestLen) continue;
+      if (!hit || len < 120 || len <= bestLen) continue;
       bestLen = len;
       // نص الشارع
       let acc = 0, mid = len / 2;

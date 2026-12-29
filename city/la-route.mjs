@@ -320,7 +320,7 @@ async function main() {
     // ------------------------------------------------------------------ طرق وأرصفة
     const texLoader = new THREE.TextureLoader();
     const loadTex = (f, srgb) => {
-      const t = texLoader.load('./tex/' + f);
+      const t = texLoader.load('../ground/textures/' + f);   // نسخ عدة الأرض نفسها، مش بديل عنها
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());

@@ -1,0 +1,93 @@
+{
+  "name": "Los Santos cut \u2014 real Los Angeles buildings and streets",
+  "generated": "2026-12-29",
+  "crs_note": "Local metric grid, metres. Y is north, X is east. This is not a global CRS; it is a flat local plane and is accurate to well under a metre across the 9.2 x 8.2 km cut.",
+  "bbox_wgs84": {
+    "west": -118.295,
+    "south": 34.025,
+    "east": -118.195,
+    "north": 34.099
+  },
+  "origin": {
+    "lon": -118.245,
+    "lat": 34.062,
+    "x_m": 0.0,
+    "y_m": 0.0
+  },
+  "projection": {
+    "x_m": "(lon - lon0) * 92196.06",
+    "y_m": "(lat - lat0) * 110574.0",
+    "inverse_lon": "lon0 + x_m / 92196.06",
+    "inverse_lat": "lat0 + y_m / 110574.0",
+    "m_per_deg_lon": 92196.06,
+    "m_per_deg_lat": 110574.0,
+    "note": "equirectangular about the bbox centre; max distortion across the cut is under 0.1 percent, which is below the source data's own accuracy"
+  },
+  "quantisation": {
+    "unit": "decimetre",
+    "per_metre": 10,
+    "to_metres": "divide stored integers by 10"
+  },
+  "files": {
+    "buildings.bin": {
+      "bytes": 5777586,
+      "count": 74434,
+      "header": "8-byte magic 'LARIAC1\\0', then uint32 little-endian building count",
+      "record": [
+        "uint64  bld_id            stable id (LARIAC BLD_ID; 0 if the source had none)",
+        "uint16  height_dm         building height above its own ground, decimetres",
+        "int32   ground_elev_dm    ground elevation at the building, decimetres (see ELEV note below)",
+        "uint8   nverts            number of footprint vertices (3..255)",
+        "nverts * (int32 x_dm, int32 y_dm)  footprint ring, decimetres, no repeated closing vertex"
+      ],
+      "winding": "not guaranteed; compute signed area per polygon and reverse if needed",
+      "holes": "interior rings (courtyards) are not stored; footprints are solid outlines",
+      "record_header_bytes": 15
+    },
+    "street_nodes.bin": {
+      "bytes": 1018404,
+      "count": 127299,
+      "header": "8-byte magic 'STRN01\\0\\0', then uint32 count",
+      "record": "int32 x_dm, int32 y_dm"
+    },
+    "street_edges.bin": {
+      "bytes": 2488516,
+      "count": 85284,
+      "header": "8-byte magic 'STRE01\\0\\0', then uint32 count",
+      "record": [
+        "int32  from_node        index into street_nodes.bin",
+        "int32  to_node          index into street_nodes.bin",
+        "uint16 class_id         index into street_classes.json",
+        "uint16 name_id          index into street_names.json, 65535 = unnamed",
+        "uint16 width_dm         carriageway width in decimetres",
+        "uint32 npoints          number of node indices in the polyline",
+        "npoints * int32         node indices, in order, from_node first and to_node last"
+      ],
+      "graph_note": "each edge is one segment of an OSM way between junctions, so a road that crosses another road is two edges sharing a node; that is the routable graph",
+      "record_header_bytes": 14
+    },
+    "street_names.json": "array of street name strings; index = name_id",
+    "street_classes.json": "array of highway classes; index = class_id. Order: motorway, trunk, primary, secondary, tertiary, residential, unclassified, service, living_street, pedestrian, footway, steps, cycleway, path, track, motorway_link, trunk_link, primary_link, secondary_link, tertiary_link, busway, corridor, construction",
+    "buildings_sample.jsonl": "first 200 buildings decoded to JSON, for writing and checking a parser"
+  },
+  "field_semantics": {
+    "height": "roof height above the building's own ground, from LARIAC HEIGHT (US survey feet in the source, converted to metres here)",
+    "ground_elev": "ground elevation in metres. The source field ELEV is the ROOF elevation, not the ground: the source's ELEV equals ground + height (checked: the tallest tower's ELEV is 403.6 m with a 309.9 m height and a 93.7 m downtown ground). Ground here = (ELEV - HEIGHT) * 0.3048",
+    "id": "LARIAC BLD_ID, a stable 12-digit identifier; it survives LARIAC updates"
+  },
+  "source": {
+    "buildings": "City of Los Angeles, Building Footprints (2023 LARIAC7), layer 393 of https://maps.lacity.org/arcgis/rest/services/Mapping/NavigateLA/MapServer, pulled 2026-12-29 by envelope query",
+    "streets": "OpenStreetMap via the Overpass API, way[\"highway\"] in the same bbox, data timestamp 2026-12-29T17:36:36Z",
+    "street_licence": "ODbL 1.0, (c) OpenStreetMap contributors",
+    "building_licence": "City of Los Angeles / LARIAC (County of Los Angeles Internal Services Department). Public download, County disclaimer: informational purposes, not for legal, engineering or surveying use. Not a formal open licence such as CC0 or ODbL; check before any commercial release.",
+    "attribution": "Building data: LARIAC, County of Los Angeles, Pictometry/EagleView, published by the City of Los Angeles. Street data: (c) OpenStreetMap contributors, ODbL."
+  },
+  "caveats": [
+    "The source layer also contains 1,393 polygons coded 'Courtyard' \u2014 the holes cut out of building footprints. They have no id and no height and they overlap the building they belong to, so they were dropped, not filled.",
+    "120 records coded 'Free Standing Solar Structure' were kept as buildings; they are low canopies, mostly in industrial blocks.",
+    "Every one of the 74,434 buildings in this cut has a measured height. Nothing in this cut was height-filled or defaulted.",
+    "Footprints are simplified with Douglas-Peucker at 0.6 m; 825,817 source vertices became 582,633.",
+    "Heights are roof heights. Parapets, mechanical penthouses and spires are included in the source's height, so a tower will extrude slightly taller than its occupied floors."
+  ],
+  "byte_order": "little-endian, packed with no padding"
+}

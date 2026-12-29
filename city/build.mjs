@@ -25,6 +25,10 @@ cpSync('world.html','dist/world/index.html');
 cpSync('public/geo','dist/world/geo',{recursive:true});
 cpSync('assets','dist/world/assets',{recursive:true});
 cpSync('../ground/textures_half','dist/world/ground/textures_half',{recursive:true});
+await esbuild.build({entryPoints:['la-route.mjs'],bundle:true,minify:false,format:'iife',target:['es2020'],outfile:'dist/la/la.js',
+  alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},define:{'__COMMIT__':JSON.stringify(COMMIT)},logLevel:'silent'});
+cpSync('la.html','dist/la/index.html');
+cpSync('public/la','dist/la/la',{recursive:true});
 cpSync('assets','dist/assets',{recursive:true});
 cpSync('../ground/src','dist/ground/src',{recursive:true});
 cpSync('../ground/textures','dist/ground/textures',{recursive:true});

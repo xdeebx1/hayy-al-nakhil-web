@@ -149,7 +149,7 @@ async function init() {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
         // صبغة الهيكل بس — الزجاج والعجل والأنوار تفضل زي ما هي
-        if (/^(body|half|door)/i.test(o.name) && o.material && o.material.color) {
+        if (o.material && /\.paint$/i.test(o.material.name || '') && o.material.color) {
           o.material = o.material.clone();
           o.material.color.setHex(tint);
         }

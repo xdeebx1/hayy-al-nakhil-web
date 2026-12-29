@@ -87,6 +87,15 @@ function prismGeo(pts, h, y0) {
   return g;
 }
 
+function inside(pts, x, z) {
+  let hit = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], zi = pts[i][1], xj = pts[j][0], zj = pts[j][1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-9) + xi) hit = !hit;
+  }
+  return hit;
+}
+
 async function main() {
   try {
     const [bb, nb, eb, cls] = await Promise.all([
@@ -176,14 +185,35 @@ async function main() {
       const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);
       if (d < be) { be = d; localElev = b.elev; }
     }
+    // نختار نقطة شارع مُثبت إنها بره كل بصمة — مش تخمين
+    let clear = null;
+    const near = buildings.filter((b) => Math.abs(b.pts[0][0] - SPAWN[0]) < 400 && Math.abs(b.pts[0][1] - SPAWN[1]) < 400);
+    for (const e of edges) {
+      for (const ni of e.idx) {
+        const x = nodes[ni * 2], z = nodes[ni * 2 + 1];
+        if (Math.abs(x - SPAWN[0]) > 400 || Math.abs(z - SPAWN[1]) > 400) continue;
+        let blocked = false;
+        for (const b of near) { if (inside(b.pts, x, z)) { blocked = true; break; } }
+        if (!blocked) { clear = [x, z]; break; }
+      }
+      if (clear) break;
+    }
+    if (clear) { SPAWN[0] = clear[0]; SPAWN[1] = clear[1]; }
     camera.position.set(SPAWN[0], localElev + 1.6, SPAWN[1]);
     camera.rotation.set(0.02, Math.atan2(TOWER[0] - SPAWN[0], TOWER[1] - SPAWN[1]), 0);
 
     if (q.get('top') === '1') {
       // نظرة عمودية على القطع كله: مقارنة مع المعاينة اللي عملها وكيل الداتا
-      const oc = new THREE.OrthographicCamera(-5000, 5000, 3200, -3200, 1, 20000);
-      oc.position.set(0, 4000, 0);
-      oc.lookAt(0, 0, 0);
+      let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
+      for (const b of buildings) for (const p2 of b.pts) {
+        if (p2[0] < mnx) mnx = p2[0]; if (p2[0] > mxx) mxx = p2[0];
+        if (p2[1] < mnz) mnz = p2[1]; if (p2[1] > mxz) mxz = p2[1];
+      }
+      const cx0 = (mnx + mxx) / 2, cz0 = (mnz + mxz) / 2;
+      const halfW = Math.max(mxx - mnx, mxz - mnz) * 0.55;
+      const oc = new THREE.OrthographicCamera(-halfW, halfW, halfW, -halfW, 1, 20000);
+      oc.position.set(cx0, 3000, cz0);
+      oc.lookAt(cx0, 0, cz0);
       oc.updateProjectionMatrix();
       renderer.render(scene, oc);
       const stop = Number(q.get('frames')) || 2;

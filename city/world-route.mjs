@@ -36,16 +36,31 @@ async function main() {
     scene.fog = new THREE.Fog(0xcfd8dc, 260, 1500);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
     camera.rotation.order = 'YXZ';
-    // الكاميرا على أقرب نقطة في شارع حقيقي، عشان أول فريم يبقى من الشارع مش من جوّه مبنى
-    let spawn = { x: CENTRE[0], z: CENTRE[1], dir: 0, best: 1e9 };
+    // نختار أطول شارع قريب ونقف في نصه ناظرين على طوله — أول فريم لازم يبان شارع
+    let bestLen = 0, spawn = { x: CENTRE[0], z: CENTRE[1], dir: 0 };
     for (const s2 of streets) {
       const line = s2.centreline || [];
+      if (line.length < 2) continue;
+      let len = 0, hit = false;
       for (let i = 0; i < line.length - 1; i++) {
         const a = line[i], b = line[i + 1];
-        const d = Math.hypot(a[0] - CENTRE[0], a[1] - CENTRE[1]);
-        if (d < spawn.best) {
-          spawn = { x: a[0], z: a[1], dir: Math.atan2(b[0] - a[0], b[1] - a[1]), best: d };
+        len += Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (Math.hypot(a[0] - CENTRE[0], a[1] - CENTRE[1]) < MID * 0.5) hit = true;
+      }
+      if (!hit || len <= bestLen) continue;
+      bestLen = len;
+      // نص الشارع
+      let acc = 0, mid = len / 2;
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i], b = line[i + 1];
+        const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (acc + seg >= mid) {
+          const t = seg ? (mid - acc) / seg : 0;
+          spawn = { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t,
+                    dir: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+          break;
         }
+        acc += seg;
       }
     }
     camera.position.set(spawn.x, 1.7, spawn.z);

@@ -95,8 +95,10 @@ async function init() {
     const ang = (i / 80) * Math.PI * 2 + far() * 0.05;
     const rad = 55 + far() * 100;
     const w = 7 + far() * 12, d = 7 + far() * 12, hh = 7 + far() * 16;
+    const px = Math.cos(ang) * rad, pz = Math.sin(ang) * rad * 0.6;
+    if (Math.abs(pz) < 20) continue;   // سيب نظر الشارع مفتوح — مفيش كتلة على محور النظر
     const b = new THREE.Mesh(box(w, hh, d, 3), farMats[Math.floor(far() * farMats.length)]);
-    b.position.set(Math.cos(ang) * rad, hh / 2 - 0.4, Math.sin(ang) * rad * 0.6);
+    b.position.set(px, hh / 2 - 0.4, pz);
     b.rotation.y = far() * Math.PI;
     b.castShadow = true; b.receiveShadow = true;
     world.add(b);

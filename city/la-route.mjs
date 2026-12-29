@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createGroundKit } from '../ground/src/kit.js';
 import { TIME_PRESETS } from '../ground/src/lighting.js';
 import { planStrips } from './la-strips.mjs';
+import { buildFacades } from './la-facades.mjs';
 import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
@@ -478,6 +479,13 @@ async function main() {
       scene.add(bm);
     });
 
+    // واجهات المباني القريبة: خطوط طوابق، نوافذ، طابق أرضي، إفريز — أربع هندسات مدموجة
+    if (q.get('facades') !== '0') {
+      const fac = buildFacades({ buildings, spawn: SPAWN, radius: Number(q.get('facr') || 150), ground: GROUND });
+      scene.add(fac);
+      window.__facades = fac.userData.stats;
+    }
+
     // ------------------------------------------------------------------ طرق وأرصفة
     const texLoader = new THREE.TextureLoader();
     const loadTex = (f, srgb) => {
@@ -657,7 +665,8 @@ async function main() {
     let frames = 0, last = performance.now();
     const loop = (t) => {
       if (stopAfter && frames >= stopAfter) return;
-      requestAnimationFrame(loop);
+      window.__scene = scene; window.__camera = camera; window.THREE_RAY = { Raycaster: THREE.Raycaster, Vector2: THREE.Vector2 };
+    requestAnimationFrame(loop);
       const dt = Math.min(0.05, (t - last) / 1000 || 0);
       last = t;
       const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);

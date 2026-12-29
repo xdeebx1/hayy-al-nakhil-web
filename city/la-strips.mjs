@@ -15,7 +15,9 @@ export function planStrips({ nodes, edges, widths, spawn, opts = {} }) {
     maxRun = 320,           // أطول شريط واحد (العدة تُبنى بطول محدد)
     reach = 1400,           // أقصى مسافة نمشيها من نقطة الوقوف في كل اتجاه
     junctionGap = 1.5,      // زيادة على نصف عرض الشارع المتقاطع عند الفجوة
-    turnLimitDeg = 55,      // أقصى انحراف نقبله عند عقدة لنكمل على نفس الشارع
+    turnLimitDeg = 25,      // أقصى انحراف نقبله عند عقدة لنكمل على نفس الشارع
+    widthBand = [0.75, 1.35], // نبقى على نفس الشارع: نرفض ضلعاً عرضه خارج هذا النطاق حول عرض مقطع الوقوف
+    widthTruth = 14.7,      // عرض الشارع المتحقق منه في الإطارات؛ ملف العروض يبالغ على هذا الشارع
   } = opts;
 
   // ---------------------------------------------------------------- مقاطع الأضلاع
@@ -64,6 +66,7 @@ export function planStrips({ nodes, edges, widths, spawn, opts = {} }) {
     if (d < best) { best = d; start = s; }
   }
   if (!start) return [];
+  const spawnSeg = { ei: start.ei, w: start.w, len: +start.len.toFixed(1), from: start.a, to: start.b };
 
   const angDiff = (a, b) => {
     let d = (a - b) * R2D;
@@ -87,7 +90,8 @@ export function planStrips({ nodes, edges, widths, spawn, opts = {} }) {
         const s = segs[k];
         const out = (s.a === node) ? s.hd : s.hd + Math.PI;
         const d = angDiff(out, hd);
-        if (d < turnLimitDeg && d < pickD) { pickD = d; pick = s; }
+        const wOK = s.w >= start.w * widthBand[0] && s.w <= start.w * widthBand[1];
+        if (d < turnLimitDeg && wOK && d < pickD) { pickD = d; pick = s; }
       }
       if (!pick) break;
       const fwd = pick.a === node;
@@ -116,13 +120,14 @@ export function planStrips({ nodes, edges, widths, spawn, opts = {} }) {
     if (!cur || angDiff(hd, cur.hd) > maxBendDeg || acc + s.len > maxRun) {
       if (cur && cur.len >= minRun) runs.push(cur);
       const gap0 = junctionStart ? (widthAt.get(step.forward ? s.a : s.b) || 0) / 2 + junctionGap : 0;
-      cur = { hd, pts: [], len: 0, w: s.w, gap0, gap1: 0 };
+      cur = { hd, pts: [], len: 0, w: s.w, gap0, gap1: 0, segs: [] };
       acc = 0;
     }
     const x0 = step.forward ? s.ax : s.bx, z0 = step.forward ? s.az : s.bz;
     const x1 = step.forward ? s.bx : s.ax, z1 = step.forward ? s.bz : s.az;
     if (!cur.pts.length) cur.pts.push([x0, z0]);
     cur.pts.push([x1, z1]);
+    cur.segs.push({ ei: s.ei, w: s.w, len: +s.len.toFixed(1), from: step.forward ? s.a : s.b, to: step.forward ? s.b : s.a });
     cur.len += s.len;
     acc += s.len;
     cur.w = Math.max(cur.w, s.w);
@@ -149,10 +154,15 @@ export function planStrips({ nodes, edges, widths, spawn, opts = {} }) {
       }
       acc2 += l;
     }
+    // العرض: وسيط عروض المقاطع، مقيّداً بالعرض المتحقق منه — لا نوسّع الشارع لأن الملف بالغ
+    const ws = r.segs.map((g) => g.w).sort((a2, b2) => a2 - b2);
+    const med = ws[Math.floor(ws.length / 2)] || r.w;
     out.push({
-      x: px, z: pz, angle: ang, length: Math.min(maxRun, usable), width: r.w,
+      x: px, z: pz, angle: ang, length: Math.min(maxRun, usable), width: Math.min(med, widthTruth), fileWidth: +med.toFixed(1),
       fromSpawn: Math.hypot(px - spawn[0], pz - spawn[1]),
+      segs: r.segs, wMin: Math.min(...r.segs.map((g) => g.w)), wMax: Math.max(...r.segs.map((g) => g.w)),
     });
   }
+  out.spawnSeg = spawnSeg;
   return out;
 }

@@ -1,6 +1,7 @@
 // لوس أنجلوس الحقيقية: بصمات بارتفاعات مقيسة وشبكة شوارع بعرضها الحقيقي.
 import * as THREE from 'three';
 import { createGroundKit } from '../ground/src/kit.js';
+import { TIME_PRESETS } from '../ground/src/lighting.js';
 import { planStrips } from './la-strips.mjs';
 import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
@@ -252,6 +253,9 @@ async function main() {
       length: 240, roadWidth: SPAWN_W, walkWidth: 4.2, sidewalk: 'concrete',
     });
     if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(1024, 1024);
+    // الضباب في العدة كثيف لمدينة واحدة قصيرة: ١٧٢ م مدى الظهور فيصير كل بعيد كتلة كريمية.
+    // نخففه إلى نحو ٥٧٠ م فيبقى القريب نظيفاً ويتلاشى البعيد تدريجياً.
+    for (const p of Object.values(TIME_PRESETS)) p.fogD *= 0.30;
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
@@ -263,8 +267,15 @@ async function main() {
     const extraKits = [];
     if (q.get('strips') === '1') {
       const plan = planStrips({ nodes, edges, widths, spawn: SPAWN });
+      // مسافة نقطة الوقوف عن محور الشريط نفسه، لا عن مركزه: الشريط الأساسي يغطي ±١٢٠ م
+      const distToStrip = (st) => {
+        const hx = Math.sin(st.angle), hz = Math.cos(st.angle);
+        const rx = SPAWN[0] - st.x, rz = SPAWN[1] - st.z;
+        const t = Math.max(-st.length / 2, Math.min(st.length / 2, rx * hx + rz * hz));
+        return Math.hypot(rx - hx * t, rz - hz * t);
+      };
       for (const st of plan) {
-        if (Math.hypot(st.x - SPAWN[0], st.z - SPAWN[1]) < 40) continue;   // الشريط الأول هو الشريط الأساسي
+        if (distToStrip(st) < 118) continue;   // يغطيه الشريط الأساسي (٢٤٠ م حول الوقوف)
         const k2 = createGroundKit({
           scene, renderer, basePath: '../ground/textures',
           length: Math.max(24, Math.round(st.length)), roadWidth: Math.max(6, st.width),
@@ -278,7 +289,7 @@ async function main() {
       }
       window.__strips = {
         planned: plan.length, built: extraKits.length,
-        plan: plan.map((s2) => ({ len: Math.round(s2.length), w: +s2.width.toFixed(1), d: Math.round(s2.fromSpawn) })),
+        plan: plan.map((s2) => ({ len: Math.round(s2.length), w: +s2.width.toFixed(1), fileW: s2.fileWidth, d: Math.round(s2.fromSpawn) })),
       };
     }
 
@@ -659,6 +670,7 @@ async function main() {
       kit.update(dt, camera);
       for (const k2 of extraKits) k2.update(dt, camera);
       renderer.render(scene, camera);
+      if (frames === 2) window.__info = { tri: renderer.info.render.triangles, calls: renderer.info.render.calls, strips: extraKits.length };
       frames++;
       if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + (window.__veg ? window.__veg.trees + ' شجرة · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));

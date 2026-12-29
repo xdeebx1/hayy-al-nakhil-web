@@ -6,6 +6,6 @@ p.on('pageerror',e=>console.log('ERR '+String(e.message).slice(0,200)));
 p.on('console',m=>{if(m.type()==='error')console.log('CON '+m.text().slice(0,120));});
 await p.goto(process.argv[2],{waitUntil:'domcontentloaded',timeout:45000});
 await sleep(Number(process.argv[3]||20000));
-const i=await Promise.race([p.evaluate(()=>({hud:(document.getElementById('la-hud')||{}).textContent,blocks:window.__blocks,res:window.__res,veg:window.__veg,trunk:window.__trunk})),sleep(6000).then(()=>({timeout:true}))]);
+const i=await Promise.race([p.evaluate(()=>({hud:(document.getElementById('la-hud')||{}).textContent,blocks:window.__blocks,res:window.__res,veg:window.__veg,trunk:window.__trunk,strips:window.__strips,info:window.__info})),sleep(6000).then(()=>({timeout:true}))]);
 console.log(JSON.stringify(i));
 await b.close();

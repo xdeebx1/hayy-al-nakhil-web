@@ -17,3 +17,9 @@ const SPAWN = [624.85, 380.6];
 const plan = planStrips({ nodes, edges, widths, spawn: SPAWN });
 console.log(JSON.stringify({ count: plan.length, total: Math.round(plan.reduce((a, b) => a + b.length, 0)),
   plan: plan.map((s) => ({ len: Math.round(s.length), w: +s.width.toFixed(1), d: Math.round(s.fromSpawn), x: Math.round(s.x), z: Math.round(s.z) })) }, null, 0));
+console.log('spawnSeg', JSON.stringify(plan.spawnSeg));
+for (const [i, r] of plan.entries()) {
+  console.log(i, 'd=' + Math.round(r.fromSpawn), 'len=' + Math.round(r.length), 'w=' + r.width.toFixed(1),
+    'wMin=' + r.wMin.toFixed(1), 'wMax=' + r.wMax.toFixed(1),
+    'segs=' + r.segs.map((s) => s.ei + ':' + s.w.toFixed(1)).join(' '));
+}

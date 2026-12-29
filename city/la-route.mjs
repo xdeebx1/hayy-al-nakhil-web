@@ -278,7 +278,7 @@ async function main() {
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
     rg.computeVertexNormals();
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const roadMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x4a4a4c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const roadMesh = new THREE.Mesh(rg, roadMat);
     roadMesh.frustumCulled = false;
     scene.add(roadMesh);

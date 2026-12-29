@@ -40,6 +40,8 @@ function bag(items, rnd) {
 // muted, chalky shopfront paints: dusty terracotta, faded green, cream, mustard, off-white, dark grey
 const PAINTS = ['#8a6a52', '#6d7168', '#c3b79c', '#9a8a5e', '#d3cdbf', '#4c4e50', '#7c5b4e', '#6f7a72', '#b3a58c'];
 const CANVAS = ['#9c8b74', '#7c8b7a', '#a8877a', '#bdb4a0', '#6d7570'];
+// shop awning dyes: the most saturated thing on the street, and striped more often than not
+const AWNING_DYES = ['#b03a2e', '#1f6f4a', '#1d4f8c', '#c46a1e', '#7d2f3f', '#2a6f7a', '#b8891c', '#a63d5b'];
 
 function sagGeometry(w, proj, sag, segments = 14) {
   const g = new THREE.PlaneGeometry(w, proj, segments, 2);
@@ -53,6 +55,106 @@ function sagGeometry(w, proj, sag, segments = 14) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+
+// ---- awnings -----------------------------------------------------------------------------------
+// A shop awning is a steel frame with a cloth thrown over it. The cloth sags between its arms, it
+// hangs a valance off the leading edge, and the valance is scalloped or torn depending on how long it
+// has been there. Everything here is built once and instanced: three cloth variants and one frame, so
+// a street of forty awnings is four draw calls, not two hundred.
+function mergeGeos(geos) {
+  let vc = 0, ic = 0;
+  for (const g of geos) { vc += g.attributes.position.count; ic += g.index ? g.index.count : 0; }
+  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), uv = new Float32Array(vc * 2), idx = new Uint32Array(ic);
+  let vo = 0, io = 0;
+  for (const g of geos) {
+    const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
+    pos.set(p.array, vo * 3);
+    if (n) nor.set(n.array, vo * 3);
+    if (t) uv.set(t.array, vo * 2);
+    if (g.index) { const gi = g.index.array; for (let k = 0; k < gi.length; k++) idx[io + k] = gi[k] + vo; io += gi.length; }
+    vo += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+
+/** Cloth: local +X is out from the wall, Z runs along the street, and the pitch is baked in so an
+ *  instance only needs a position, a yaw and a width. */
+function awningFabric(proj, w, sag, scallops, torn, bands = 0) {
+  const nx = 8, nz = 22, pitch = 0.19;
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= nx; i++) {
+    const u = i / nx, x = proj * u;
+    for (let j = 0; j <= nz; j++) {
+      const v = j / nz, z = -w / 2 + w * v;
+      const droop = -sag * Math.sin(Math.PI * v) * (1 - 0.25 * u);
+      pos.push(x, -pitch * x + droop, z);
+      uv.push((x / 0.8), (v * w) / 0.8);
+    }
+  }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const a = i * (nz + 1) + j, b = a + 1, c = a + nz + 1, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const hgt = 0.24, base = pos.length / 3;
+  for (let j = 0; j <= nz; j++) {
+    const v = j / nz, z = -w / 2 + w * v;
+    const top = -pitch * proj - sag * Math.sin(Math.PI * v) * 0.75;
+    const bot = top - hgt + (0.5 + 0.5 * Math.cos(v * Math.PI * 2 * scallops)) * hgt * 0.8;
+    pos.push(proj, top, z); uv.push((v * w) / 0.8, 1);
+    pos.push(proj, bot, z); uv.push((v * w) / 0.8, 0.55);
+  }
+  for (let j = 0; j < nz; j++) {
+    if (torn && (j === 7 || j === 8 || j === 15)) continue;      // a tear, and a strip hanging off
+    const a = base + j * 2;
+    idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (bands > 0) {
+    // stripes running out from the wall, as a vertex colour the per-instance dye multiplies: the
+    // common case on an Egyptian street is a striped awning, not a plain one
+    const col = new Float32Array((pos.length / 3) * 3);
+    for (let i = 0; i < pos.length / 3; i++) {
+      const v = (pos[i * 3 + 2] + w / 2) / w;
+      const k = (Math.floor(v * bands) % 2) ? 0.34 : 1.0;
+      col[i * 3] = k; col[i * 3 + 1] = k; col[i * 3 + 2] = k;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Frame: two arms on the pitch, a diagonal stay each, a front bar and two wall plates. */
+function awningFrame(proj, w) {
+  const pitch = 0.19, t = 0.035, parts = [];
+  const arm = (z) => {
+    const g = new THREE.BoxGeometry(Math.hypot(proj, pitch * proj), t, t);
+    g.rotateZ(-Math.atan2(pitch * proj, proj));
+    g.translate(proj / 2, (-pitch * proj) / 2, z);
+    parts.push(g);
+    const st = new THREE.BoxGeometry(Math.hypot(proj * 0.62, 0.42), t * 0.8, t * 0.8);
+    st.rotateZ(-Math.atan2(-0.42 - -pitch * proj * 0.62, proj * 0.62));
+    st.translate(proj * 0.31, -0.21 - (pitch * proj) / 4, z);
+    parts.push(st);
+    const pl = new THREE.BoxGeometry(0.03, 0.46, 0.07);
+    pl.translate(0.015, -0.23, z);
+    parts.push(pl);
+  };
+  arm(-w / 2 + 0.1); arm(w / 2 - 0.1);
+  const bar = new THREE.BoxGeometry(t, t, w);
+  bar.translate(proj, -pitch * proj, 0);
+  parts.push(bar);
+  return mergeGeos(parts);
 }
 
 export function createShopfrontStrip(kit, opts = {}) {
@@ -176,6 +278,10 @@ export function createShopfrontStrip(kit, opts = {}) {
   const grilleCol = new THREE.Color('#2c2e2d');
   const shutterCol = new THREE.Color('#8d8a82');
   const metalCol = new THREE.Color('#5c5f60');
+  // every awning on a run mounts at the same height, just under the sign line: a row that steps up
+  // and down reads as a mistake, not as variation
+  const AWNING_Y = 3.02;
+  const awningList = [];       // collected here, instanced after the run
   const unitInfo = [];          // boundaries, door and sign height, so props can mount things where they belong
   let z = z0;
   while (z < z1) {
@@ -482,33 +588,31 @@ export function createShopfrontStrip(kit, opts = {}) {
     }
 
     // ---- awning: fabric (sagging) / straight metal canopy / none
-    const awKind = rnd() < 0.5 ? 'fabric' : rnd() < 0.45 ? 'metal' : 'none';
+    // almost every ground-floor unit has something over its opening: bare wall is the exception, not
+    // the default, and a bare stretch is what reads as an unfinished street
+    const awRoll = rnd();
+    const awKind = awRoll < 0.8 ? 'fabric' : awRoll < 0.94 ? 'metal' : 'none';
     const aw = Math.min(w - 1.3, 2.85, w * (0.52 + rnd() * 0.22));
     const proj = Math.min(1.2, 1.0 + rnd() * 0.3);
     if (awKind === 'fabric') {
-      const canvasMat = new THREE.MeshStandardMaterial({ map: T.canvas, color: new THREE.Color(pick(CANVAS)), roughness: 0.97, metalness: 0, side: THREE.DoubleSide });
-      const fabric = new THREE.Mesh(sagGeometry(aw, proj, 0.09 + rnd() * 0.06), canvasMat);
-      fabric.position.set(faceX + dir * (proj / 2 + 0.08), 2.86 + rnd() * 0.5, cz);
-      fabric.rotation.z = side * (0.16 + rnd() * 0.1);
-      fabric.castShadow = true;
-      unit.add(fabric);
-      // leading valance so the front edge reads as cloth
-      const val = new THREE.Mesh(new THREE.PlaneGeometry(aw, 0.15 + rnd() * 0.06), canvasMat);
-      val.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-      val.position.set(faceX + dir * (proj + 0.07), fabric.position.y - 0.06, cz);
-      unit.add(val);
-      for (const dz of [-aw / 2 + 0.15, aw / 2 - 0.15]) {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, proj, 6), metalMat);
-        rod.rotation.z = Math.PI / 2;
-        rod.position.set(faceX + dir * (proj / 2 + 0.08), fabric.position.y - 0.13, cz + dz);
-        unit.add(rod);
-      }
+      // striped is the common case, then plain, then the ones that have been up long enough to tear
+      const roll = rnd();
+      const variant = roll < 0.45 ? 0 : roll < 0.7 ? 1 : roll < 0.85 ? 2 : 3;
+      // colour is the rule and fading is the exception: only about one in four has bleached much
+      const fade = rnd() < 0.25 ? 0.3 + rnd() * 0.35 : rnd() * 0.14;
+      const col = new THREE.Color(pick(AWNING_DYES)).lerp(new THREE.Color('#cfc7b6'), fade);
+      if (rnd() < 0.18) col.multiplyScalar(0.86);          // one that has not been cleaned
+      awningList.push({
+        variant, col, x: faceX + dir * 0.075, y: AWNING_Y, z: cz,
+        rotY: dir > 0 ? 0 : Math.PI, sw: aw / 2.4,
+      });
     } else if (awKind === 'metal') {
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(proj, 0.045, aw), metalMat);
-      canopy.position.set(faceX + dir * (proj / 2 + 0.06), 2.92 + rnd() * 0.42, cz);
-      canopy.rotation.z = side * 0.06;
-      canopy.castShadow = true;
-      unit.add(canopy);
+      // a metal canopy is a sheet on the same frame, not a floating card: same instance path, same
+      // arms and wall plates, with a front lip so it reads as folded steel
+      awningList.push({
+        variant: 4, col: new THREE.Color(pick(['#8d9296', '#7d8a86', '#9a938a'])),
+        x: faceX + dir * 0.075, y: AWNING_Y, z: cz, rotY: dir > 0 ? 0 : Math.PI, sw: aw / 2.4,
+      });
     }
 
     // ---- signboard: recessed frame, slight forward tilt, grime under it
@@ -568,6 +672,62 @@ export function createShopfrontStrip(kit, opts = {}) {
 
     group.add(unit);
     z += w + 0.1 + rnd() * 0.22;
+  }
+
+  // ---- flush the awnings: three cloth variants and one frame, all instanced
+  const awnDummy = new THREE.Object3D();
+  const clothMat = new THREE.MeshStandardMaterial({
+    map: T.canvas, color: 0xffffff, roughness: 0.97, metalness: 0, side: THREE.DoubleSide,
+  });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x393c3d, roughness: 0.52, metalness: 0.62 });
+  const clothStripe = new THREE.MeshStandardMaterial({
+    map: T.canvas, color: 0xffffff, roughness: 0.97, metalness: 0, side: THREE.DoubleSide, vertexColors: true,
+  });
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
+  const canopyGeo = (() => {
+    const plate = new THREE.BoxGeometry(1.05, 0.03, 2.4);
+    plate.rotateZ(-0.17);
+    plate.translate(0.52, -0.09, 0);
+    const lip = new THREE.BoxGeometry(0.03, 0.12, 2.4);
+    lip.translate(1.03, -0.22, 0);
+    return mergeGeos([plate, lip]);
+  })();
+  const clothVariants = [
+    { geo: awningFabric(1.05, 2.4, 0.15, 9, false, 3), mat: clothStripe },   // striped, three bands
+    { geo: awningFabric(1.05, 2.4, 0.16, 9, false), mat: clothMat },         // plain
+    { geo: awningFabric(1.05, 2.4, 0.13, 5, true), mat: clothMat },          // torn
+    { geo: awningFabric(1.05, 2.4, 0.2, 13, false), mat: clothMat },         // deep sag
+    { geo: canopyGeo, mat: canopyMat },                                      // metal canopy on the same frame
+  ];
+  for (let v = 0; v < clothVariants.length; v++) {
+    const list = awningList.filter((a) => a.variant === v);
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(clothVariants[v].geo, clothVariants[v].mat, list.length);
+    list.forEach((a, i) => {
+      awnDummy.position.set(a.x, a.y, a.z);
+      awnDummy.rotation.set(0, a.rotY, 0);
+      awnDummy.scale.set(1, 1, a.sw);
+      awnDummy.updateMatrix();
+      im.setMatrixAt(i, awnDummy.matrix);
+      im.setColorAt(i, a.col);
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    im.name = 'awning-cloth';
+    group.add(im);
+  }
+  if (awningList.length) {
+    const fg = awningFrame(1.05, 2.4);
+    const fm = new THREE.InstancedMesh(fg, frameMat, awningList.length);
+    awningList.forEach((a, i) => {
+      awnDummy.position.set(a.x, a.y, a.z);
+      awnDummy.rotation.set(0, a.rotY, 0);
+      awnDummy.scale.set(1, 1, a.sw);
+      awnDummy.updateMatrix();
+      fm.setMatrixAt(i, awnDummy.matrix);
+    });
+    fm.castShadow = true;
+    fm.name = 'awning-frame';
+    group.add(fm);
   }
 
   // ---- flush the stall risers and capping boards into instanced meshes

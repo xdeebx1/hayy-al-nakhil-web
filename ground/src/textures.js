@@ -31,6 +31,8 @@ export function loadTextures(base = new URL('../textures/', import.meta.url).hre
       normalMap: tex(base, 'concrete_normal_512.png'),
     },
     paverGrain: tex(base, 'paver_grain_256.png', { srgb: true }),
+    paverInterlock: tex(base, 'paver_interlock_512.png', { srgb: true, aniso: 16 }),
+    paverHerring: tex(base, 'paver_herring_512.png', { srgb: true, aniso: 16 }),
     earth: tex(base, 'earth_1024.png', { srgb: true }),
     soil: tex(base, 'soil_pit_512.png', { srgb: true }),
     pitFrame: tex(base, 'pit_frame_512.png', { srgb: true }),

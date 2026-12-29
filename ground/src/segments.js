@@ -44,8 +44,13 @@ export function createStreetNetwork(kit, opts = {}) {
     map: netTex(T.concrete.map), color: 0xd8d3c9, roughness: 0.86, metalness: 0,
     envMapIntensity: 0.5, side: THREE.DoubleSide,
   });
+  // Pavement: 20 x 10 cm interlocking cement pavers, not big stone slabs. Two variants so one
+  // neighbourhood does not read as the next one: cool grey running bond and warm ochre herringbone.
   const paverMat = new THREE.MeshStandardMaterial({
-    map: netTex(T.paverGrain), color: 0xb2ada2, roughness: 0.95, metalness: 0, envMapIntensity: 0.35,
+    map: netTex(T.paverInterlock), color: 0xffffff, roughness: 0.95, metalness: 0, envMapIntensity: 0.35,
+  });
+  const paverMatB = new THREE.MeshStandardMaterial({
+    map: netTex(T.paverHerring), color: 0xffffff, roughness: 0.95, metalness: 0, envMapIntensity: 0.35,
   });
   // An unpaved lane: isotropic earth, a touch darker than the open ground but the same family, so it
   // reads as dirt worn into the sand rather than a carpet laid on it.
@@ -424,7 +429,8 @@ export function createStreetNetwork(kit, opts = {}) {
       });
       for (const side of [1, -1]) {
         sweepPath(path, side, [[halfW, 0.02], [halfW, s.kerbH], [halfW + s.kerbW, s.kerbH]], kerbMat, 0.9, 'kerb');
-        sweepPath(path, side, [[halfW + s.kerbW, s.kerbH], [halfW + s.kerbW + walk, s.kerbH]], paverMat, 1.2, 'walk');
+        const pm = (s.id && (s.id.charCodeAt(s.id.length - 1) % 2)) ? paverMatB : paverMat;
+        sweepPath(path, side, [[halfW + s.kerbW, s.kerbH], [halfW + s.kerbW + walk, s.kerbH]], pm, 2.4, 'walk');
         const off = halfW + s.kerbW + walk;
         // a pavement that stops at a junction stops with a kerb return, not in mid-air over the road
         for (const [endIdx, isStart] of [[0, true], [path.length - 1, false]]) {

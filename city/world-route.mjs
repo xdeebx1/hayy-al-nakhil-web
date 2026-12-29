@@ -28,8 +28,9 @@ async function main() {
     scene.fog = new THREE.Fog(0xcfd8dc, 260, 1500);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 4000);
     camera.rotation.order = 'YXZ';
-    camera.position.set(CENTRE[0], 1.7, CENTRE[1] - 26);
-    let yaw = 0, pitch = -0.03;
+    // نبدأ فوق الحي بزاوية ٣/٤ — الكاميرا على الأرض بتقع جوّه مبنى في حي حقيقي
+    camera.position.set(CENTRE[0] - 40, 34, CENTRE[1] - 62);
+    let yaw = 0.5, pitch = -0.34;
     camera.rotation.set(pitch, yaw, 0);
 
     scene.add(new THREE.HemisphereLight(0xd6e4ec, 0xb59b74, 1.4));

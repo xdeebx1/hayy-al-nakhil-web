@@ -7,7 +7,7 @@ import * as THREE from 'three';
 //   const palms = createPalmRow(kit, { seed: 4, spacing: 11 });
 //   palm.userData.setLOD(camera.position.distanceTo(palm.position));
 
-// مواد مشتركة بين كل النخيل — من غير كده كل نخلة بتجيب موادها، والدمج مش بيوصل لحاجة
+// مواد مشتركة بين كل النخيل
 const MATCACHE = new Map();
 
 export function loadPalmTextures(basePath = 'textures/') {

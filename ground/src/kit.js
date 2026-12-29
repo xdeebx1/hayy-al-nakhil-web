@@ -22,8 +22,8 @@ const KEYS = [
   { h: 7.0,  sunEl: 16, sunAz: 102, sun: '#ffd2a1', power: 1.55, zenith: '#3d6aa8', horizon: '#e0cdb8', haze: '#e8d8c4', hazeAmount: 0.75, cloud: 0.30, night: 0.0, fog: '#cbbfae', fogD: 0.0060, hemiSky: '#8fa6c4', hemiGround: '#6a5a46', hemi: 0.55, exposure: 1.05, lamps: 0.0 },
   { h: 12.0, sunEl: 76, sunAz: 180, sun: '#fff6e6', power: 3.15, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#e3e8ea', hazeAmount: 0.85, cloud: 0.28, night: 0.0, fog: '#cfd8e0', fogD: 0.0034, hemiSky: '#a8c2e6', hemiGround: '#8a7a60', hemi: 0.60, exposure: 0.92, lamps: 0.0 },
   { h: 16.0, sunEl: 30, sunAz: 246, sun: '#ffe3bc', power: 2.35, zenith: '#3a70bb', horizon: '#d9d3c6', haze: '#e6dccb', hazeAmount: 0.80, cloud: 0.32, night: 0.0, fog: '#cfc7b8', fogD: 0.0042, hemiSky: '#9db4d2', hemiGround: '#7d6a4e', hemi: 0.55, exposure: 0.98, lamps: 0.0 },
-  { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#232f56', horizon: '#b89490', haze: '#9e9a9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
-  { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#121a30', horizon: '#4c525f', haze: '#555a63', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
+  { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#1d3252', horizon: '#b89490', haze: '#9e9a9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
+  { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#0f1b2c', horizon: '#4c525f', haze: '#555a63', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
   { h: 21.0, sunEl: 30, sunAz: 290, sun: '#8fa6d2', power: 0.20, zenith: '#050a14', horizon: '#0e1728', haze: '#182740', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0b1220', fogD: 0.0072, hemiSky: '#19233a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.32, lamps: 1 },
   { h: 24,   sunEl: 42, sunAz: 210, sun: '#93a9d6', power: 0.22, zenith: '#04070e', horizon: '#0c1524', haze: '#152238', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0a101c', fogD: 0.0072, hemiSky: '#18223a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.30, lamps: 1 },
 ];
@@ -79,8 +79,8 @@ export function createGroundKit(opts = {}) {
 
   const gutterMat = kerbMat.clone();
   gutterMat.color = new THREE.Color(0x98958d);
-  gutterMat.roughness = 0.34;      // standing water in the channel
-  gutterMat.metalness = 0.05;
+  gutterMat.roughness = 0.78;      // matte concrete: the channel used to read as chrome at night
+  gutterMat.metalness = 0.0;
 
   const paverMat = new THREE.MeshStandardMaterial({
     map: T.paverGrain, roughness: 0.95, metalness: 0.0, color: 0xb2ada2, envMapIntensity: 0.35,
@@ -103,11 +103,11 @@ export function createGroundKit(opts = {}) {
   const trenchMat = patchMat.clone();
   trenchMat.map = T.trench;
   const wetMat = new THREE.MeshStandardMaterial({
-    map: T.wet, transparent: true, roughness: 0.12, metalness: 0.2, depthWrite: false,
+    map: T.wet, transparent: true, roughness: 0.42, metalness: 0.0, depthWrite: false,
     color: 0x232a2f, opacity: 0.32, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
   });
   const manholeMat = new THREE.MeshStandardMaterial({
-    map: T.manhole, transparent: true, roughness: 0.55, metalness: 0.65, color: 0x9c9a95,
+    map: T.manhole, transparent: true, roughness: 0.78, metalness: 0.32, color: 0x5a5854,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
 
@@ -143,19 +143,56 @@ export function createGroundKit(opts = {}) {
     return m;
   }
 
-  // worn lane paint: dashed centre line + faded edge lines
+  // worn lane paint: dashed centre line + faded edge lines.
+  // The paint is worn by giving each dash its own opacity, and by dropping a dash where the tyres
+  // have taken it. A clean stripe of identical dashes is the giveaway.
+  const paintWorn = [paintMat, paintMat.clone(), paintMat.clone()];
+  paintWorn[1].opacity = 0.74; paintWorn[2].opacity = 0.5;
   for (let z = -length / 2 + 2; z < length / 2 - 2; z += 9) {
-    decal(paintMat, 0.14, 3.2, (rnd() - 0.5) * 0.05, z, 0.032);
+    const roll = rnd();
+    if (roll < 0.10) continue;                       // worn away
+    const mat = paintWorn[roll < 0.55 ? 0 : roll < 0.85 ? 1 : 2];
+    const len = roll < 0.25 ? 1.6 + rnd() * 1.2 : 3.2;   // some dashes are half gone
+    decal(mat, 0.14, len, (rnd() - 0.5) * 0.06, z, 0.032);
   }
   for (const s of [-1, 1]) {
     const m = decal(paintMat.clone(), 0.11, length, s * (halfW - 1.25), 0, 0.032, 0, [1, length / 6]);
     m.material.opacity = 0.34;
   }
 
-  // tar patches + a repaired trench
-  for (let i = 0; i < 22; i++) {
-    const w = 1.2 + rnd() * 2.1, l = 1.1 + rnd() * 2.0;
-    decal(patchMat, w, l, (rnd() - 0.5) * (roadWidth - w - 1), (rnd() - 0.5) * (length - 20), 0.006, rnd() * Math.PI);
+  // patch repairs: same asphalt a tone or two away from the road, never a black decal.
+  // One instanced mesh, a colour per repair, so a run of them reads as a road with a history.
+  const patchGeo = new THREE.PlaneGeometry(1, 1);
+  patchGeo.rotateX(-Math.PI / 2);
+  // multipliers on the patch texture, not colours: the texture is already the right asphalt value,
+  // and a repair is the same asphalt a tone away, never a black rectangle.
+  const PATCH_TONES = [1.16, 0.86, 1.24, 0.80, 1.05, 0.93];
+  const NPATCH = 34;
+  const patchInst = new THREE.InstancedMesh(patchGeo, patchMat, NPATCH);
+  patchInst.receiveShadow = true;
+  patchInst.name = 'patch-repairs';
+  const pd = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < NPATCH; i++) {
+    const w = 1.1 + rnd() * 2.3, l = 1.0 + rnd() * 2.4;
+    pd.position.set((rnd() - 0.5) * (roadWidth - w - 0.9), 0.006, (rnd() - 0.5) * (length - 16));
+    pd.rotation.set(0, 0, 0);
+    pd.rotateOnWorldAxis(up, rnd() < 0.5 ? 0 : Math.PI / 2);   // saw-cut repairs follow the road or cross it
+    pd.scale.set(w, 1, l);
+    pd.updateMatrix();
+    patchInst.setMatrixAt(i, pd.matrix);
+    const k = PATCH_TONES[(rnd() * PATCH_TONES.length) | 0];
+    patchInst.setColorAt(i, new THREE.Color(k * (0.98 + rnd() * 0.05), k, k * (0.97 + rnd() * 0.05)));
+  }
+  patchInst.instanceMatrix.needsUpdate = true;
+  if (patchInst.instanceColor) patchInst.instanceColor.needsUpdate = true;
+  decals.add(patchInst);
+
+  // tar seams: the joint along each gutter and a few cracks crossing the road
+  const seamMat = new THREE.MeshStandardMaterial({ color: 0x24272a, roughness: 0.86, metalness: 0 });
+  for (const s2 of [-1, 1]) decal(seamMat, 0.055, length, s2 * (halfW - 0.045), 0, 0.0075);
+  for (const z of [-71, -18, 33, 78]) decal(seamMat, roadWidth - 0.6, 0.05, 0, z, 0.0075);
+  for (const [x, l, z] of [[-1.35, 26, 44], [1.75, 19, -37], [-2.6, 14, 6]]) {
+    decal(seamMat, 0.05, l, x, z, 0.0075);
   }
   decal(trenchMat, roadWidth - 0.6, 1.5, 0, 12, 0.007, 0);
   decal(trenchMat, 1.3, 34, -2.4, -58, 0.007, Math.PI / 2);
@@ -174,14 +211,45 @@ export function createGroundKit(opts = {}) {
 
   // puddles: still water in the gutter and the low spots
   const puddleMat = new THREE.MeshStandardMaterial({
-    map: T.puddle, transparent: true, roughness: 0.02, metalness: 0.0, color: 0x0e1418, envMapIntensity: 2.2,
+    map: T.puddle, transparent: true, roughness: 0.04, metalness: 0.0, color: 0x141a1e, envMapIntensity: 2.2,
     opacity: 0.86, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   });
+  // A puddle is a mirror of the sky. With no sky light left at night that mirror is a black hole in
+  // the asphalt, so the colour and the coverage both lift after dark: damp stone, not a void.
+  const puddleDay = new THREE.Color(0x141a1e), puddleNight = new THREE.Color(0x3a4148);
   for (let i = 0; i < 9; i++) {
     const s = i % 2 ? 1 : -1;
     decal(puddleMat, 1.3 + rnd() * 2.2, 1.0 + rnd() * 1.5, s * (halfW - 0.9 - rnd() * 1.6),
       -length / 2 + 18 + i * (length - 30) / 8, 0.031, rnd() * Math.PI);
   }
+
+  // kerb-side gullies: a cast-iron grate set into the gutter, one per run between lamp spacing
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x3c3f40, roughness: 0.76, metalness: 0.38 });
+  const gullyZ = [];
+  for (let z = -length / 2 + 17; z < length / 2 - 12; z += 27) gullyZ.push(z);
+  const pitGeo = new THREE.BoxGeometry(0.44, 0.026, 0.32);
+  const barGeo = new THREE.BoxGeometry(0.36, 0.03, 0.028);
+  const pitInst = new THREE.InstancedMesh(pitGeo, ironMat, gullyZ.length * 2);
+  const barInst = new THREE.InstancedMesh(barGeo, ironMat, gullyZ.length * 2 * 5);
+  pitInst.receiveShadow = true; barInst.receiveShadow = true;
+  pitInst.name = 'gully-pits'; barInst.name = 'gully-bars';
+  {
+    const gd = new THREE.Object3D();
+    let pi = 0, bi = 0;
+    for (const s2 of [-1, 1]) {
+      for (const z of gullyZ) {
+        gd.position.set(s2 * (halfW - 0.29), 0.027, z); gd.updateMatrix();
+        pitInst.setMatrixAt(pi++, gd.matrix);
+        for (let b = 0; b < 5; b++) {
+          gd.position.set(s2 * (halfW - 0.29), 0.036, z - 0.11 + b * 0.055); gd.updateMatrix();
+          barInst.setMatrixAt(bi++, gd.matrix);
+        }
+      }
+    }
+    pitInst.instanceMatrix.needsUpdate = true;
+    barInst.instanceMatrix.needsUpdate = true;
+  }
+  decals.add(pitInst); decals.add(barInst);
 
   // manholes
   for (let i = 0; i < 7; i++) {
@@ -197,16 +265,71 @@ export function createGroundKit(opts = {}) {
   kerbShape.lineTo(0.145, 0.132);     // chamfered nose
   kerbShape.lineTo(kerbW, 0.018);
   kerbShape.lineTo(kerbW, 0);
-  const kerbGeo = new THREE.ExtrudeGeometry(kerbShape, { depth: length, bevelEnabled: false, steps: 1 });
-  kerbGeo.translate(0, 0, -length / 2);
-  kerbGeo.computeVertexNormals();
+  // Kerb stones: individual blocks, each a tone of its own, with a joint between them. The line and
+  // the profile are exactly the old ones; only the joint and the tone variation are new.
+  const STONE = 0.92, JOINT = 0.009, STONE_STEP = STONE + JOINT;
+  const stoneGeo = new THREE.ExtrudeGeometry(kerbShape, { depth: STONE, bevelEnabled: false, steps: 1 });
+  stoneGeo.computeVertexNormals();
+  // Mirrored copy for the west side. ExtrudeGeometry is non-indexed, so the winding is fixed by
+  // swapping the last two vertices of every triangle rather than by flipping an index buffer.
+  const stoneGeoW = stoneGeo.clone();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = stoneGeoW.attributes[name];
+    if (!a) continue;
+    const sz = a.itemSize, arr = a.array;
+    for (let i = 0; i < a.count; i += 3) {
+      for (let k = 0; k < sz; k++) {
+        const i1 = (i + 1) * sz + k, i2 = (i + 2) * sz + k;
+        const t = arr[i1]; arr[i1] = arr[i2]; arr[i2] = t;
+      }
+    }
+    a.needsUpdate = true;
+  }
+  {
+    const pos = stoneGeoW.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setX(i, -pos.getX(i));
+    pos.needsUpdate = true;
+  }
+  stoneGeoW.computeVertexNormals();
+  // The joint band: the same profile 4 mm inside, so a gap reads as a dark seam and never as a hole.
+  // inset 8 mm from the road-side face, or its face sits coplanar with the stones' and z-fights
+  const jointShape = new THREE.Shape();
+  jointShape.moveTo(0.008, 0);
+  jointShape.lineTo(0.008, 0.163);
+  jointShape.lineTo(0.106, 0.163);
+  jointShape.lineTo(0.144, 0.127);
+  jointShape.lineTo(0.158, 0.017);
+  jointShape.lineTo(0.158, 0);
+  const jointGeo = new THREE.ExtrudeGeometry(jointShape, { depth: length, bevelEnabled: false, steps: 1 });
+  jointGeo.translate(0, 0, -length / 2);
+  jointGeo.computeVertexNormals();
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x4b4842, roughness: 0.97, metalness: 0 });
 
   for (const s of [-1, 1]) {
-    const kerb = new THREE.Mesh(kerbGeo, kerbMat);
-    kerb.position.set(s * halfW, 0, 0);
-    if (s < 0) kerb.scale.x = -1;
+    const joint = new THREE.Mesh(jointGeo, jointMat);
+    joint.position.set(s * halfW, 0, 0);
+    if (s < 0) joint.scale.x = -1;
+    joint.receiveShadow = true;
+    joint.name = 'kerb-joint' + (s > 0 ? 'E' : 'W');
+    group.add(joint);
+
+    const nStones = Math.floor(length / STONE_STEP);
+    const kerb = new THREE.InstancedMesh(s > 0 ? stoneGeo : stoneGeoW, kerbMat, nStones);
     kerb.castShadow = true; kerb.receiveShadow = true;
     kerb.name = 'kerb' + (s > 0 ? 'E' : 'W');
+    const kd = new THREE.Object3D();
+    for (let i = 0; i < nStones; i++) {
+      kd.position.set(s * halfW, 0, -length / 2 + i * STONE_STEP);
+      kd.rotation.set(0, 0, 0); kd.scale.set(1, 1, 1);
+      kd.updateMatrix();
+      kerb.setMatrixAt(i, kd.matrix);
+      let mul = 0.93 + rnd() * 0.13;
+      if (rnd() < 0.08) mul *= 0.87;                       // a weathered stone
+      if (rnd() < 0.05) mul *= 1.05;                       // a fresher replacement
+      kerb.setColorAt(i, new THREE.Color(0xffffff).multiplyScalar(mul));
+    }
+    kerb.instanceMatrix.needsUpdate = true;
+    if (kerb.instanceColor) kerb.instanceColor.needsUpdate = true;
     group.add(kerb);
 
     // gutter channel between kerb nose and road paint
@@ -340,10 +463,8 @@ export function createGroundKit(opts = {}) {
   const pools = new THREE.Group();
   group.add(pools);
 
-  let lampIdx = 0;
   const lampZs = [];
-  for (let z = -length / 2 + 12; z < length / 2 - 6; z += 26) {
-    const s = lampIdx % 2 ? 1 : -1;
+  function addLamp(s, z) {
     const x = s * (halfW + kerbW + 0.45);
     const lamp = new THREE.Group();
     lamp.position.set(x, 0, z);
@@ -375,7 +496,12 @@ export function createGroundKit(opts = {}) {
       group.add(kl); kerbLights.push(kl);
     }
     lampZs.push(z);
-    lampIdx++;
+  }
+  // Both pavements get a lamp every 26 m. Alternating sides alone gave each side a lamp only every
+  // 52 m, which made one pavement read as a different, darker material at night.
+  for (let z = -length / 2 + 12; z < length / 2 - 6; z += 26) {
+    addLamp(1, z);
+    addLamp(-1, z + 13);
   }
 
   // utility poles + catenary wires on the west side
@@ -517,7 +643,7 @@ export function createGroundKit(opts = {}) {
   }
 
   function setTimeOfDay(h) {
-    if (typeof renderer !== 'undefined' && renderer && renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
+    if (renderer && renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     blendKeys(((h % 24) + 24) % 24);
     state.lamps = lampCurve(state.hour);
     const u = sky.uniforms;
@@ -541,6 +667,12 @@ export function createGroundKit(opts = {}) {
     hemi.color.copy(state.hemiSky);
     hemi.groundColor.copy(state.hemiGround);
     hemi.intensity = state.hemiInt;
+
+    // Fade the puddles out as the lamps come up. A mirror with no sky left in it is a black hole in
+    // the asphalt, and a wet patch is not worth a hole. By night they are gone.
+    puddleMat.color.copy(puddleDay).lerp(puddleNight, state.lamps);
+    puddleMat.opacity = 0.86 * (1 - state.lamps);
+    puddleMat.envMapIntensity = 2.2 - 1.5 * state.lamps;
 
     scene.fog.color.copy(state.fog);
     scene.fog.density = state.fogD;

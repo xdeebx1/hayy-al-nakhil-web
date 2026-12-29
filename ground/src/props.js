@@ -15,15 +15,20 @@ function mulberry32(a) {
 
 const M = () => ({
   plastic: new THREE.MeshStandardMaterial({ color: 0xa7a298, roughness: 0.95, metalness: 0.0 }),
-  steel: new THREE.MeshStandardMaterial({ color: 0x8d8f8c, roughness: 0.45, metalness: 0.7 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x777974, roughness: 0.55, metalness: 0.5 }),
   darkSteel: new THREE.MeshStandardMaterial({ color: 0x3c3f40, roughness: 0.55, metalness: 0.65 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x7a5f3f, roughness: 0.94, metalness: 0 }),
   woodDark: new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 0.95, metalness: 0 }),
-  bag: new THREE.MeshStandardMaterial({ color: 0x1a1c1d, roughness: 0.85, metalness: 0.05 }),
+  // bin bags: black polythene with a sheen. At 0x1a1c1d they read as a hole in the pavement at night.
+  bag: new THREE.MeshStandardMaterial({ color: 0x4a4e50, roughness: 0.62, metalness: 0.08 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x2f3a3c, roughness: 0.08, metalness: 0.3, envMapIntensity: 1.6 }),
-  white: new THREE.MeshStandardMaterial({ color: 0xbdb8ac, roughness: 0.55, metalness: 0.1 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xa8a49a, roughness: 0.62, metalness: 0.08 }),
   red: new THREE.MeshStandardMaterial({ color: 0x7c352f, roughness: 0.65, metalness: 0.2 }),
   paper: new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.9, metalness: 0 }),
+  board: new THREE.MeshStandardMaterial({ color: 0x242a26, roughness: 0.92, metalness: 0 }),
+  chalk: new THREE.MeshStandardMaterial({ color: 0xcfc9b6, roughness: 0.98, metalness: 0 }),
+  stain: new THREE.MeshStandardMaterial({ color: 0x4a453c, roughness: 1, metalness: 0, transparent: true, opacity: 0.5, depthWrite: false }),
+  pipe: new THREE.MeshStandardMaterial({ color: 0x6d6f6a, roughness: 0.85, metalness: 0.1 }),
 });
 
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
@@ -148,16 +153,23 @@ export function createPropKit(kit, opts = {}) {
     return face(g, side);
   }
 
-  // --- sandwich board (A-frame)
+  // --- sandwich board (A-frame): a chalkboard in a timber frame, not a white panel
   function sandwichBoard(side, z, inset = 1.0) {
     const g = new THREE.Group();
     g.position.copy(at(side, z, inset));
     for (const s of [-1, 1]) {
-      const p = box(0.55, 0.85, 0.03, m.paper, 0, 0.48, s * 0.12);
-      p.rotation.x = s * 0.22;
-      g.add(p);
+      const leaf = new THREE.Group();
+      leaf.add(box(0.52, 0.80, 0.028, m.woodDark, 0, 0.50, 0));           // timber frame
+      leaf.add(box(0.44, 0.66, 0.006, m.board, 0, 0.50, s * 0.017));      // chalk face
+      // a couple of chalk lines, so it reads as a board with something written on it
+      for (let i = 0; i < 3; i++) {
+        const l = box(0.22 + rnd() * 0.14, 0.016, 0.004, m.chalk, 0, 0.62 - i * 0.10, s * 0.022);
+        leaf.add(l);
+      }
+      leaf.rotation.x = s * 0.20;
+      g.add(leaf);
     }
-    g.add(box(0.5, 0.05, 0.05, m.woodDark, 0, 0.06, 0));
+    g.add(box(0.46, 0.045, 0.045, m.woodDark, 0, 0.055, 0));
     return face(g, side);
   }
 
@@ -176,22 +188,32 @@ export function createPropKit(kit, opts = {}) {
   }
 
   // --- wall kit: AC unit on a bracket, satellite dish, utility box
-  function acUnit(side, z, y = 2.7) {
+  function acUnit(side, z, y = 2.7, inset = 0.35, tone = 0.5) {
     const g = new THREE.Group();
-    const p = kit.onWalk(side, z, 0.35);
+    const p = kit.onWalk(side, z, inset);
     g.position.set(p.x, y, p.z);
-    g.add(box(0.78, 0.52, 0.3, m.white, 0, 0, 0));
-    const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12), m.darkSteel);
+    // 0.55-0.7 m wide, dirty off-white, a different age each time: 0.78 m white boxes read as speakers
+    const w = 0.52 + tone * 0.18, h = 0.34 + tone * 0.08, d = 0.24 + tone * 0.05;
+    const caseMat = m.white.clone();
+    caseMat.color = new THREE.Color(0xa8a297).multiplyScalar(0.82 + tone * 0.26);
+    caseMat.roughness = 0.7 + tone * 0.2;
+    g.add(box(w, h, d, caseMat, 0, 0, 0));
+    const grille = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.34, h * 0.34, 0.015, 12), m.darkSteel);
     grille.rotation.x = Math.PI / 2;
-    grille.position.set(0, 0, 0.16);
+    grille.position.set(0, 0, d / 2 + 0.008);
     g.add(grille);
-    for (const dz of [-0.4, 0.4]) g.add(box(0.5, 0.05, 0.05, m.darkSteel, 0, -0.3, dz * 0.4));
+    // two brackets, and the rust streak they leave on the wall under them
+    for (const dz of [-w * 0.3, w * 0.3]) g.add(box(w * 0.42, 0.035, 0.035, m.darkSteel, 0, -h / 2 - 0.05, dz * 0.5));
+    const stain = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, 0.5), m.stain);
+    stain.rotation.y = -Math.PI / 2;
+    stain.position.set(-d / 2 - 0.004, -h / 2 - 0.24, 0);
+    g.add(stain);
     return face(g, side);
   }
 
-  function satelliteDish(side, z, y = 3.1) {
+  function satelliteDish(side, z, y = 3.1, inset = 0.3) {
     const g = new THREE.Group();
-    const p = kit.onWalk(side, z, 0.3);
+    const p = kit.onWalk(side, z, inset);
     g.position.set(p.x, y, p.z);
     const dish = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8, 0, Math.PI * 2, 0, Math.PI / 3), m.white);
     dish.rotation.x = Math.PI * 0.62;
@@ -200,13 +222,35 @@ export function createPropKit(kit, opts = {}) {
     return face(g, side);
   }
 
-  function utilityBox(side, z, y = 1.45) {
+  function utilityBox(side, z, y = 1.45, inset = 0.28) {
     const g = new THREE.Group();
-    const p = kit.onWalk(side, z, 0.28);
+    const p = kit.onWalk(side, z, inset);
     g.position.set(p.x, y, p.z);
     g.add(box(0.36, 0.6, 0.18, m.steel, 0, 0, 0));
     g.add(box(0.3, 0.04, 0.02, m.darkSteel, 0, 0.2, 0.1));
     return face(g, side);
+  }
+
+  // --- downpipe: an honest one, running from the pavement to just under the sign line
+  function downpipe(side, z, top = 3.05) {
+    const g = new THREE.Group();
+    const p = kit.onWalk(side, z, 0.07);
+    const h = top - 0.17;
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, h, 8), m.pipe);
+    pipe.position.set(p.x, 0.17 + h / 2, p.z);
+    pipe.castShadow = true; pipe.receiveShadow = true;
+    g.add(pipe);
+    for (const y of [0.75, 1.75, 2.75]) {
+      const br = box(0.10, 0.04, 0.10, m.darkSteel, 0, y, 0);
+      br.position.set(p.x + (p.x > 0 ? 0.02 : -0.02), y, p.z);
+      g.add(br);
+    }
+    // the shoe at the bottom, kicking the water onto the pavement
+    const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.22, 8), m.pipe);
+    shoe.position.set(p.x, 0.28, p.z);
+    shoe.rotation.z = (p.x > 0 ? -1 : 1) * 0.5;
+    g.add(shoe);
+    return g;
   }
 
   // --- kerbside hydrant
@@ -231,8 +275,11 @@ export function createPropKit(kit, opts = {}) {
     const r = mulberry32(seed);
     const made = [];
     let cafeN = 0;
+    const lampZs = (kit.lines && kit.lines.lampZs) || [];
+    const nearLamp = (z) => lampZs.some((lz) => Math.abs(lz - z) < 1.4);
     for (const side of [-1, 1]) {
       for (let z = z0; z < z1; z += 7 + r() * 6) {
+        if (nearLamp(z)) continue;      // nothing is stacked against a lamp post base
         const roll = r();
         let g = null;
         if (roll < 0.18) { cafeN = (cafeN + 1) % 3; g = cafeSet(side, z, 1.7 + r() * 0.6, cafeN); }
@@ -243,13 +290,32 @@ export function createPropKit(kit, opts = {}) {
         else if (roll < 0.76) g = binBags(side, z, 0.75 + r() * 0.35);
         else if (roll < 0.86) g = hydrant(side, z, 0.4);
         if (g) { group.add(g); made.push(g); }
-        if (r() < 0.4) group.add(acUnit(side, z + 2, 2.5 + r() * 0.7));
-        if (r() < 0.25) group.add(satelliteDish(side, z + 3.5, 3.0 + r() * 0.8));
-        if (r() < 0.3) group.add(utilityBox(side, z + 1.5, 1.3 + r() * 0.4));
+
       }
     }
     return made;
   }
 
-  return { group, cafeSet, crates, produceStand, fridgeCabinet, sandwichBoard, binBags, acUnit, satelliteDish, utilityBox, hydrant, scatter };
+  // Wall clutter is placed from the shopfront's own unit boundaries, not scattered at random: a
+  // downpipe stands at a joint between two units, a meter box beside a door, a unit above the door.
+  function wallClutter(strips) {
+    const made = [];
+    for (const strip of strips || []) {
+      const units = strip.userData && strip.userData.units;
+      if (!units) continue;
+      const side = strip.userData.side || 1;
+      for (let i = 0; i < units.length; i++) {
+        const u = units[i];
+        if (i % 2 === 1) made.push(downpipe(side, u.z0 + 0.07, Math.min(3.05, u.signY - 0.55)));
+        const rr = mulberry32((i * 2654435761 + (side > 0 ? 7 : 19)) >>> 0);
+        if (rr() < 0.34) made.push(utilityBox(side, u.doorZ + (rr() > 0.5 ? 0.85 : -0.85), 1.32, 0.11));
+        if (rr() < 0.10) made.push(acUnit(side, u.cz + (rr() - 0.5) * 0.8, Math.min(2.3 + rr() * 0.5, u.signY - 0.62), 0.16, rr()));   // above the door, where they go
+        if (rr() < 0.07) made.push(satelliteDish(side, u.cz + (rr() - 0.5) * 0.9, Math.min(2.62, u.signY - 0.5), 0.09));
+      }
+    }
+    for (const g of made) group.add(g);
+    return made;
+  }
+
+  return { group, cafeSet, crates, produceStand, fridgeCabinet, sandwichBoard, binBags, acUnit, satelliteDish, utilityBox, hydrant, downpipe, wallClutter, scatter };
 }

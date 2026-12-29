@@ -15,6 +15,28 @@ function mulberry32(a) {
   };
 }
 
+// A shuffle bag draws from a list without replacement, so a value cannot come back until the rest
+// of the list has been used. With a plain pick() the same green tile front came back at a regular
+// interval down the pavement, which the eye reads as a pattern before it reads any of the detail.
+function bag(items, rnd) {
+  let pool = [];
+  let last = null;
+  return function () {
+    if (!pool.length) {
+      pool = items.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = (rnd() * (i + 1)) | 0;
+        const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+      }
+      if (pool.length > 1 && pool[pool.length - 1] === last) {
+        const t = pool[pool.length - 1]; pool[pool.length - 1] = pool[0]; pool[0] = t;
+      }
+    }
+    last = pool.pop();
+    return last;
+  };
+}
+
 // muted, chalky shopfront paints: dusty terracotta, faded green, cream, mustard, off-white, dark grey
 const PAINTS = ['#8a6a52', '#5f6b57', '#c3b79c', '#9a8a5e', '#d3cdbf', '#4c4e50', '#7c5b4e', '#6f7a72', '#b3a58c'];
 const CANVAS = ['#9c8b74', '#7c8b7a', '#a8877a', '#bdb4a0', '#6d7570'];
@@ -49,6 +71,12 @@ export function createShopfrontStrip(kit, opts = {}) {
   const L = kit.lines;
   const rnd = mulberry32(seed);
   const pick = (arr) => arr[(rnd() * arr.length) | 0];
+  // one bag per strip, so no two neighbours share a wall, a paint, a frontage or a trim scheme
+  const nextKind = bag(['plaster', 'plaster', 'concrete', 'stone', 'tiles', 'plaster', 'stone', 'concrete', 'tiles'], rnd);
+  const nextPaint = bag(PAINTS, rnd);
+  const nextFront = bag(['glass', 'glass', 'glass', 'grille', 'shutter', 'closed', 'glass', 'grille'], rnd);
+  const nextTrim = bag(['timber', 'painted', 'metal', 'timber', 'painted'], rnd);
+  const nextRiser = bag(['boards', 'tile', 'plaster', 'boards', 'timber', 'metal'], rnd);
   const group = new THREE.Group();
   group.name = 'shopfront-strip-' + (side > 0 ? 'E' : 'W');
 
@@ -61,9 +89,30 @@ export function createShopfrontStrip(kit, opts = {}) {
   // Shop glass is see-through: opaque glass turned every lit interior into a black rectangle at night.
   // Opacity is driven from setLampLevel, so daytime still reads as a tinted pane with a sheen.
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x5c6a6e, roughness: 0.05, metalness: 0.25, envMapIntensity: 3.0,
+    color: 0x545f63, roughness: 0.05, metalness: 0.25, envMapIntensity: 1.5,
     transparent: true, opacity: 0.92, depthWrite: false,
   });
+  // A shop window reflects the street: bright sky at the top of the pane, the dark shopfronts and
+  // road opposite at the bottom. One additive gradient, so the glass stops being a flat sheet.
+  const reflTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 4; c.height = 128;
+    const g = c.getContext('2d').createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0.0, '#8e9aa4');
+    g.addColorStop(0.35, '#6d7880');
+    g.addColorStop(0.62, '#4a423a');
+    g.addColorStop(1.0, '#1d1a17');
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const reflMat = new THREE.MeshBasicMaterial({
+    map: reflTex, transparent: true, opacity: 0.42, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
   const grilleMat = new THREE.MeshStandardMaterial({ color: 0x3b3e3f, roughness: 0.55, metalness: 0.75 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x4a4c4c, roughness: 0.5, metalness: 0.7 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.95, metalness: 0 });
@@ -76,6 +125,7 @@ export function createShopfrontStrip(kit, opts = {}) {
     tiles: (c) => new THREE.MeshStandardMaterial({ map: T.tiles, color: c, roughness: 0.55, metalness: 0.05 }),
   };
   const signs = [];
+  const signHousingMat = new THREE.MeshStandardMaterial({ color: 0x3f3a33, roughness: 0.88, metalness: 0.05 });
   const interiors = [];
   const interiorLights = [];
 
@@ -99,20 +149,27 @@ export function createShopfrontStrip(kit, opts = {}) {
   });
   let unitIndex = 0;
 
+  const reflections = [];
+  const unitInfo = [];          // boundaries, door and sign height, so props can mount things where they belong
   let z = z0;
   while (z < z1) {
     const w = spacing * (0.82 + rnd() * 0.42);
     const cz = z + w / 2;
     if (cz > z1) break;
     const unit = new THREE.Group();
+    const info = { z0: z, z1: z + w, cz, doorZ: cz, signY: 3.4 };
+    unitInfo.push(info);
 
-    const kind = pick(['plaster', 'plaster', 'concrete', 'stone', 'tiles']);
-    const paint = new THREE.Color(pick(PAINTS));
+    const kind = nextKind();
+    const paint = new THREE.Color(nextPaint());
     const facadeMat = facadeMats[kind](paint);
-    const trimCol = new THREE.Color(pick(PAINTS)).multiplyScalar(0.88).lerp(new THREE.Color('#6f6a63'), 0.45);
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: trimCol, roughness: 0.9, metalness: 0,
-    });
+    // trim is not always timber: painted to match the wall, dark timber, or galvanised metal
+    const trimScheme = nextTrim();
+    const trimMat = trimScheme === 'timber'
+      ? new THREE.MeshStandardMaterial({ color: new THREE.Color(pick(['#4a3a2c', '#5a4632', '#3f3328', '#6b5a44'])), roughness: 0.9, metalness: 0 })
+      : trimScheme === 'metal'
+        ? new THREE.MeshStandardMaterial({ color: 0x4a4c4c, roughness: 0.55, metalness: 0.5 })
+        : new THREE.MeshStandardMaterial({ color: paint.clone().multiplyScalar(0.74).lerp(new THREE.Color('#d8d2c4'), 0.22), roughness: 0.9, metalness: 0 });
 
     // plinth: face flush with the sidewalk edge, running back under the building line
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(plinthDepth, 0.4, w), plinthMat);
@@ -143,10 +200,46 @@ export function createShopfrontStrip(kit, opts = {}) {
     const doorW = 0.95 + rnd() * 0.4;
     const doorH = 2.05 + rnd() * 0.25;
     const doorZ = cz + (rnd() - 0.5) * w * 0.4;
-    const recessDepth = 0.06 + rnd() * 0.1;
-    const recess = new THREE.Mesh(new THREE.BoxGeometry(recessDepth, doorH, doorW), darkMat);
-    recess.position.set(faceX + dir * (recessDepth / 2 - 0.01), 0.4 + doorH / 2, doorZ);
-    unit.add(recess);
+    info.doorZ = doorZ;
+    // A doorway is an opening, not a black rectangle: either a closed door or a room behind it.
+    const roomMat = new THREE.MeshStandardMaterial({ color: 0x2b2825, roughness: 0.96, metalness: 0 });
+    const doorClosed = rnd() < 0.55;
+    if (doorClosed) {
+      const leafMat = rnd() < 0.5
+        ? new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.86, metalness: 0.05 })
+        : new THREE.MeshStandardMaterial({ color: 0x3f4548, roughness: 0.6, metalness: 0.35 });
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.06, doorH - 0.04, doorW - 0.06), leafMat);
+      leaf.position.set(faceX + dir * 0.02, 0.4 + doorH / 2, doorZ);
+      leaf.castShadow = true;
+      unit.add(leaf);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), metalMat);
+      knob.position.set(faceX + dir * 0.06, 0.4 + doorH * 0.48, doorZ + doorW * 0.32);
+      unit.add(knob);
+    } else {
+      // an open shop: 1.4 m of room behind the opening, floor and ceiling included
+      const roomD = 1.4;
+      const backW = new THREE.Mesh(new THREE.PlaneGeometry(doorW, doorH), roomMat);
+      backW.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      backW.position.set(faceX - dir * roomD, 0.4 + doorH / 2, doorZ);
+      unit.add(backW);
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomD, doorW), roomMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(faceX - dir * roomD / 2, 0.4 + 0.005, doorZ);
+      unit.add(floor);
+      const ceil = floor.clone(); ceil.rotation.x = Math.PI / 2; ceil.position.y = 0.4 + doorH - 0.01; unit.add(ceil);
+      for (const dz of [-doorW / 2, doorW / 2]) {
+        const sideWall = new THREE.Mesh(new THREE.PlaneGeometry(roomD, doorH), roomMat);
+        sideWall.rotation.y = 0;
+        sideWall.position.set(faceX - dir * roomD / 2, 0.4 + doorH / 2, doorZ + dz);
+        unit.add(sideWall);
+      }
+      // one dim lamp inside, so the room reads as a room and not as a void
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(doorW * 0.5, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x6b5b46, emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 0.35, roughness: 1 }));
+      glow.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      glow.position.set(faceX - dir * (roomD - 0.02), 0.4 + doorH * 0.72, doorZ);
+      unit.add(glow);
+    }
     for (const [dz, h, y, isLintel] of [
       [doorW / 2 + 0.045, doorH + 0.1, 0.4 + doorH / 2, false],
       [-doorW / 2 - 0.045, doorH + 0.1, 0.4 + doorH / 2, false],
@@ -163,8 +256,39 @@ export function createShopfrontStrip(kit, opts = {}) {
       unit.add(step);
     }
 
+    // stall riser: the band between the plinth and the window sill, which is the surface you read
+    // at eye height and the one that used to repeat as the same green panel in a timber frame.
+    const riserKind = nextRiser();
+    const riserTop = 1.02;
+    const riserMat = riserKind === 'tile'
+      ? new THREE.MeshStandardMaterial({ map: T.tiles, color: new THREE.Color(nextPaint()), roughness: 0.55, metalness: 0.05 })
+      : riserKind === 'timber'
+        ? new THREE.MeshStandardMaterial({ color: new THREE.Color(pick(['#4a3a2c', '#3f3328', '#5a4632'])), roughness: 0.9, metalness: 0 })
+        : riserKind === 'metal'
+          ? new THREE.MeshStandardMaterial({ map: T.shutter, color: new THREE.Color(pick(['#8f8b83', '#6e7a74', '#7c6a58'])), roughness: 0.7, metalness: 0.35 })
+          : riserKind === 'plaster'
+            ? new THREE.MeshStandardMaterial({ map: T.plaster, color: paint.clone().multiplyScalar(0.86), roughness: 0.95, metalness: 0 })
+            : new THREE.MeshStandardMaterial({ color: paint.clone().multiplyScalar(0.8).lerp(new THREE.Color('#2e2a24'), 0.25), roughness: 0.92, metalness: 0 });
+    // two segments, either side of the doorway, so the riser never closes off a door
+    const gapA = doorZ - doorW / 2 - 0.12, gapB = doorZ + doorW / 2 + 0.12;
+    for (const [za, zb] of [[z + 0.02, gapA], [gapB, z + w - 0.02]]) {
+      const len = zb - za;
+      if (len < 0.25) continue;
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(0.03, riserTop - 0.4, len), riserMat);
+      riser.position.set(faceX + dir * 0.015, 0.4 + (riserTop - 0.4) / 2, za + len / 2);
+      riser.receiveShadow = true;
+      unit.add(riser);
+      if (riserKind === 'boards' || riserKind === 'tile') {
+        // a capping board on top of the riser, so it reads as a shopfront base and not a painted wall
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, len), trimMat);
+        cap.position.set(faceX + dir * 0.03, riserTop + 0.02, za + len / 2);
+        cap.castShadow = true;
+        unit.add(cap);
+      }
+    }
+
     // ---- frontage: glass / rolling shutter / steel grille / closed
-    const front = rnd() < 0.55 ? 'glass' : rnd() < 0.62 ? 'shutter' : rnd() < 0.6 ? 'grille' : 'closed';
+    const front = nextFront();
     const winW = Math.min(2.6, Math.max(1.1, (w - doorW) * (0.55 + rnd() * 0.6)));
     const winH = 1.15 + rnd() * 1.0;
     const sillY = 0.4 + 0.62 + rnd() * 0.35;
@@ -174,6 +298,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, winW), glassMat);
       glass.position.set(faceX + dir * 0.075, sillY + winH / 2, winZ);
       unit.add(glass);
+      addReflection(winZ, sillY, winH, winW);
       const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), plinthMat);
       sill.position.set(faceX + dir * 0.05, sillY, winZ);
       sill.castShadow = true;
@@ -194,6 +319,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, winW), glassMat);
       glass.position.set(faceX + dir * 0.075, sillY + winH / 2, winZ);
       unit.add(glass);
+      addReflection(winZ, sillY, winH, winW);
       for (let b = 0; b < 7; b++) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, 0.035), grilleMat);
         bar.position.set(faceX + dir * 0.1, sillY + winH / 2, winZ - winW / 2 + (b + 0.5) * (winW / 7));
@@ -210,17 +336,43 @@ export function createShopfrontStrip(kit, opts = {}) {
       unit.add(vent);
     }
 
+    function addReflection(zc, y0, h, wdt) {
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(wdt * 0.98, h * 0.98), reflMat);
+      r.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      r.position.set(faceX + dir * 0.105, y0 + h / 2, zc);
+      unit.add(r);
+      reflections.push(r);
+    }
+
     function addInterior(zc, y0, h, wdt) {
       if (!T.interior) return;
       const mat = new THREE.MeshStandardMaterial({
         map: T.interior, emissive: new THREE.Color('#ffffff'), emissiveMap: T.interior,
         emissiveIntensity: 0.45, color: 0x6b6154, roughness: 0.95, metalness: 0,
       });
+      // 1.8 m of room behind the glass, not a picture stuck to it: at an angle you see the depth.
+      const roomD = 1.8;
       const back = new THREE.Mesh(new THREE.PlaneGeometry(wdt, h), mat);
       back.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-      back.position.set(faceX + dir * 0.022, y0 + h / 2, zc);
+      back.position.set(faceX - dir * roomD, y0 + h / 2, zc);
       unit.add(back);
       interiors.push(mat);
+      const roomDark = new THREE.MeshStandardMaterial({ color: 0x27251f, roughness: 0.97, metalness: 0 });
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(roomD, wdt), roomDark);
+      fl.rotation.x = -Math.PI / 2;
+      fl.position.set(faceX - dir * roomD / 2, y0 + 0.01, zc);
+      unit.add(fl);
+      const ce = fl.clone(); ce.rotation.x = Math.PI / 2; ce.position.y = y0 + h - 0.01; unit.add(ce);
+      for (const dz of [-wdt / 2, wdt / 2]) {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(roomD, h), roomDark);
+        sw.position.set(faceX - dir * roomD / 2, y0 + h / 2, zc + dz);
+        unit.add(sw);
+      }
+      // a shelf line inside, so the room has something in it to catch the light
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(roomD * 0.8, 0.05, wdt * 0.8),
+        new THREE.MeshStandardMaterial({ color: 0x4a4238, roughness: 0.9, metalness: 0.05 }));
+      shelf.position.set(faceX - dir * roomD * 0.55, y0 + h * 0.45, zc);
+      unit.add(shelf);
       // pool on the paving, 3.2 m out from the wall
       const pool = new THREE.Mesh(new THREE.PlaneGeometry(wdt * 1.15, 3.6), spillMat);
       pool.rotation.x = -Math.PI / 2;
@@ -267,12 +419,19 @@ export function createShopfrontStrip(kit, opts = {}) {
     // ---- signboard: recessed frame, slight forward tilt, grime under it
     const signW = Math.min(aw, 1.5 + rnd() * 1.6);
     const signY = (awKind === 'none' ? 3.22 : 3.55) + rnd() * 0.58;
+    info.signY = signY;
     const signMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(pick(['#cfc7b4', '#b9ae97', '#8f8a7c', '#d8d2c2'])),
       roughness: 0.82, metalness: 0, emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 0,
     });
+    // Sign box: a dark housing the lit face sits inside, a sill under it and two fixing plates, so at
+    // night it reads as a mounted sign rather than a glowing rectangle stuck on the wall.
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, signW + 0.10), signHousingMat);
+    housing.position.set(faceX + dir * 0.055, signY, cz);
+    housing.rotation.z = side * 0.05;
+    unit.add(housing);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, signW), signMat);
-    sign.position.set(faceX + dir * 0.07, signY, cz);
+    sign.position.set(faceX + dir * 0.075, signY, cz);
     sign.rotation.z = side * 0.05;
     unit.add(sign);
     if (signTextures && signTextures.length) {
@@ -281,11 +440,20 @@ export function createShopfrontStrip(kit, opts = {}) {
         map: tex, roughness: 0.82, metalness: 0.0,
         emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.0,
       });
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(signW * 0.97, 0.42), faceMat);
+      // inset inside the housing: a 4 cm dark frame all round
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(signW * 0.90, 0.40), faceMat);
       face.rotation.y = -side * Math.PI / 2;
-      face.position.set(faceX + dir * 0.108, signY, cz);
+      face.position.set(faceX + dir * 0.128, signY, cz);
       unit.add(face);
       signs.push(faceMat);
+    }
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, signW + 0.16), signHousingMat);
+    sill.position.set(faceX + dir * 0.075, signY - 0.30, cz);
+    unit.add(sill);
+    for (const ex of [-1, 1]) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.06), signHousingMat);
+      plate.position.set(faceX + dir * 0.005, signY, cz + ex * (signW / 2 + 0.02));
+      unit.add(plate);
     }
     for (const [dy, h, isVert] of [[0.28, 0.06, false], [-0.28, 0.06, false]]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, h, signW + 0.12), trimMat);
@@ -307,11 +475,16 @@ export function createShopfrontStrip(kit, opts = {}) {
     z += w + 0.1 + rnd() * 0.22;
   }
 
+  group.userData.side = side;
+  group.userData.units = unitInfo;
   group.userData.setLampLevel = (v) => {
     for (const m of signs) m.emissiveIntensity = 0.12 + v * 1.5;
     for (const m of interiors) m.emissiveIntensity = 0.16 + v * 1.05;   // glass is see-through now, so less glow
     for (const l of interiorLights) l.intensity = 0.9 + v * 5.0;
-    glassMat.opacity = 0.92 - v * 0.55;
+    // At noon you are looking into a room, not out of one: the pane has to sit darker than the sky
+    // behind it, so the reflection is weakest at midday and the glass is at its most opaque.
+    glassMat.opacity = 0.88 - v * 0.46;
+    for (const r of reflections) r.material.opacity = 0.11 + v * 0.15;
     spillMat.opacity = v * 0.45;
   };
   return group;

@@ -1,0 +1,102 @@
+{
+  "name": "Nakhil street facade palette",
+  "version": 1,
+  "for": "building geometry owned by the lead",
+  "units": "metres, same axes as the ground kit",
+  "expects_from_building_geometry": {
+    "wall_plane": "one vertical plane per building face at |x| = 7.00 (kit.lines.walkOuterX), plinth top at y = 0.18",
+    "wall_pieces": "each building's wall as a box at least 0.2 m thick, so a wall material has a side to sit on",
+    "openings": "each opening as a rectangle in world space: z0, z1, sill_y, head_y. The palette builds the window or door inside that rectangle and never changes it",
+    "material_slots": "one material slot per building face, so the tint can be set per building without cloning the texture",
+    "sign_line": "the shopfront sign band sits at y 3.22-4.13; nothing in this palette is drawn above head_y = 3.1 except the upper-floor windows",
+    "no_uv_work": "textures are world-scaled by the palette; the building geometry does not need to author UVs, but it must be flat-shaded per face"
+  },
+  "wall_materials": [
+    {
+      "id": "plaster",
+      "texture": "textures/_plaster_ref_512.png",
+      "uv_scale_m": 2.4,
+      "roughness": 0.94,
+      "metalness": 0.0,
+      "tint_range": ["#c3b79c", "#d3cdbf", "#b3a58c", "#9a8a5e"],
+      "notes": "the common case; tint range keeps a row of buildings from reading as one wall"
+    },
+    {
+      "id": "concrete",
+      "texture": "textures/concrete_512.png",
+      "normal": "textures/concrete_normal_512.png",
+      "uv_scale_m": 2.0,
+      "roughness": 0.95,
+      "metalness": 0.0,
+      "tint_range": ["#a39d92", "#8f8a80", "#b0a99c"],
+      "notes": "flat and grey; use for the plainer units between decorated ones"
+    },
+    {
+      "id": "stone",
+      "texture": "textures/_sandstone_ref_512.png",
+      "uv_scale_m": 1.8,
+      "roughness": 0.96,
+      "metalness": 0.0,
+      "tint_range": ["#b3a695", "#a2937f", "#c0b2a0"],
+      "notes": "the sandstone band that reads as the older part of the street"
+    },
+    {
+      "id": "tiles",
+      "texture": "textures/tiles_glazed_512.png",
+      "uv_scale_m": 1.1,
+      "roughness": 0.55,
+      "metalness": 0.05,
+      "tint_range": ["#6f7a72", "#5f6b57", "#7c5b4e", "#4c4e50"],
+      "notes": "glazed tile, the only wall with a sheen; keep it to a few units or it reads as a bathroom"
+    }
+  ],
+  "grime_band": {
+    "what": "a darker, matte band at the base of every wall, fading up",
+    "texture": "textures/grime_256.png",
+    "height_m": 0.9,
+    "fade": "opaque at the base, gone by height_m",
+    "opacity": 0.55,
+    "also_on": "the plinth (y 0.18 to 0.40) and under every sill and bracket",
+    "why": "a wall that is the same colour at the pavement as at the parapet is the clearest sign of a set"
+  },
+  "window_types": [
+    {
+      "id": "shop_glass",
+      "module": "opening 1.10-2.60 m wide, 1.15-2.15 m high, sill 1.02-1.37 m",
+      "builds": "a 5 cm tinted pane set 7.5 cm proud of the wall, a stone sill, a trim head, a 1.8 m room behind it and a sky-to-street reflection gradient on the pane",
+      "interior": "required: the palette supplies a 1.8 m room box with a back wall, floor, ceiling and a shelf line, because glass with nothing behind it is a black hole at night"
+    },
+    {
+      "id": "shop_grille",
+      "module": "same opening as shop_glass",
+      "builds": "the same glass and interior, plus seven steel bars at 10 cm centres in front"
+    },
+    {
+      "id": "shop_shutter",
+      "module": "same opening as shop_glass",
+      "builds": "a rolled steel shutter filling the opening plus a housing box above it; no interior"
+    },
+    {
+      "id": "shop_closed",
+      "module": "same opening as shop_glass",
+      "builds": "no glazing; a vent block high in the wall instead"
+    },
+    {
+      "id": "shop_door",
+      "module": "opening 0.95-1.35 m wide, 2.05-2.30 m high, sill at pavement",
+      "builds": "either a closed leaf (timber or steel, with a knob) or a 1.4 m room behind the opening with a floor, ceiling, side walls and one dim lamp"
+    },
+    {
+      "id": "upper_sash",
+      "module": "any rectangle the building geometry supplies",
+      "builds": "a recessed frame, a two-light sash with a central mullion, a stone sill and a grime band under it",
+      "status": "specified here, not yet built in src/shopfront.js: it belongs to the upper floors, which are the lead's geometry"
+    }
+  ],
+  "rules": [
+    "every opening shows something: a room, a shutter, or a closed door. Never a black rectangle",
+    "no wall is one flat tint across a whole building; vary per building within the range above",
+    "the grime band is not optional and it is never black",
+    "nothing is drawn above the sign line except upper-floor windows"
+  ]
+}

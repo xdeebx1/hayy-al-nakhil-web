@@ -64,7 +64,10 @@ async function init() {
   const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 3000);
 
   // ---- الكيت: هو اللي يضبط tone mapping وظلال الضباب، فلازم يتعمل قبل أي حاجة ----
-  const kit = createGroundKit({ scene, renderer, length: 150, roadWidth: 7.2, walkWidth: 3.4, basePath: './ground/textures' });
+  // نص الدقة هي الافتراضي: أول تحميل أخف بكتير. ?tex=full بيرجّع الطقم الكامل.
+  const TEXPATH = new URLSearchParams(location.search).get('tex') === 'full'
+    ? './ground/textures' : './ground/textures_half';
+  const kit = createGroundKit({ scene, renderer, length: 150, roadWidth: 7.2, walkWidth: 3.4, basePath: TEXPATH });
   const ROAD_HALF = kit.lines.halfW;      // 3.6
   const WALK_W = kit.lines.walkWidth;     // 3.4
   const WALK_H = kit.lines.walkTop;       // 0.18
@@ -258,7 +261,7 @@ async function init() {
   // ---- نخيل على الرصيف، بعيد عن حُفر الشجر اللي عملها الكيت ----
   const palms = [];
   // نخيل البلد الجاهز من كيت الأرض: صف على كل رصيف، ١٢ م، بعيد عن واجهات المحلات
-  const palmTex = loadPalmTextures('./ground/textures/');
+  const palmTex = loadPalmTextures(TEXPATH + '/');
   let pseed = 11;
   for (const side of [-1, 1]) {
     const row = createPalmRow(kit, {
@@ -529,12 +532,13 @@ async function init() {
   let last = performance.now();
   let acc = 0;
   app.frames = 0;
+  app.paused = new URLSearchParams(location.search).has('pause');
   app.t0 = performance.now();
   app.fpsTarget = TARGET_FPS;
   (function loop(t) {
     requestAnimationFrame(loop);
     const now = typeof t === 'number' ? t : performance.now();
-    if (!app.ready) { last = now; return; }
+    if (!app.ready || app.paused) { last = now; return; }
     acc += now - last;
     last = now;
     if (acc < FRAME_MS) return;

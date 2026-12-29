@@ -7,3 +7,4 @@ cpSync('index.html','dist/index.html');
 cpSync('assets','dist/assets',{recursive:true});
 cpSync('../ground/src','dist/ground/src',{recursive:true});
 cpSync('../ground/textures','dist/ground/textures',{recursive:true});
+if (existsSync('../ground/textures_half')) cpSync('../ground/textures_half','dist/ground/textures_half',{recursive:true});

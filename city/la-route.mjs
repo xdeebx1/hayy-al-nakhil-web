@@ -169,7 +169,7 @@ async function main() {
     let ROADY = 0;
     // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
     const q = new URLSearchParams(location.search);
-    const SPAWN = [1884.8, 3356.8];
+    const SPAWN = [624.85, 380.6];   // tools/pick-street-spawn.mjs: منتصف ضلع على محور شارع، ١٠٧ مبنى داخل ٧٠ م، خلو ٧٫٥ م
     let localElev = HF.at(SPAWN[0], SPAWN[1]);
     // نتجه على طول أقرب شارع
     let bd = 1e9, dir = 0;

@@ -125,6 +125,7 @@ async function main() {
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+    let ROADY = 0;
     const GROUND = elevs.length ? Math.round(elevs[Math.floor(elevs.length / 2)]) : 85;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000),
       new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1 }));
@@ -167,8 +168,8 @@ async function main() {
         const dx = bx - ax, dz = bz - az;
         const len = Math.hypot(dx, dz) || 1;
         const nx = (-dz / len) * w / 2, nz = (dx / len) * w / 2;
-        roadPos.push(ax + nx, GROUND + 0.05, az + nz, ax - nx, GROUND + 0.05, az - nz, bx + nx, GROUND + 0.05, bz + nz);
-        roadPos.push(ax - nx, GROUND + 0.05, az - nz, bx - nx, GROUND + 0.05, bz - nz, bx + nx, GROUND + 0.05, bz + nz);
+        roadPos.push(ax + nx, ROADY, az + nz, ax - nx, ROADY, az - nz, bx + nx, ROADY, bz + nz);
+        roadPos.push(ax - nx, ROADY, az - nz, bx - nx, ROADY, bz - nz, bx + nx, ROADY, bz + nz);
       }
     }
     const rg = new THREE.BufferGeometry();
@@ -198,6 +199,7 @@ async function main() {
     camera.position.set(SPAWN[0], localElev + 1.7, SPAWN[1]);
     camera.rotation.set(0.0, dir, 0);
     ground.position.y = localElev - 0.4;
+    ROADY = localElev + 0.06;
 
     if (q.get('top') === '1') {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;

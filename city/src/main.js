@@ -144,7 +144,7 @@ async function init() {
     ['hiace',    -1.75,  -26,  0],
     ['cyber',     1.75,  -10,  Math.PI],
     ['truck',    -1.75,   14,  0],
-    ['tanker',    1.75,   30,  Math.PI],
+    ['tanker',    1.75,  -38,  Math.PI],
     ['moto',     -3.05,   24,  0],
     ['cycle',     3.05,  -34,  Math.PI],
   ];

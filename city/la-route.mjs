@@ -266,12 +266,22 @@ async function main() {
       kit.group.add(m);
     }
 
+    const HIDE_RES = new URLSearchParams(location.search).get('nores') === '1';
     const RES = createResidentialKit(kit, { seed: 31, basePath: '../ground/textures/res' });
     const resStats = { houses: 0, tris: 0, draws: 0 };
     for (const side of [-1, 1]) {
       const batch = RES.createBatch();
       batch.fillRow({ side, z0: -108, z1: 108, lots: 13, setback: 6.0, seed: 31 + side * 17, lotWidth: 15 });
       const built = batch.build();
+      // مسطحات العشب/التراب في الوحدة تمتد على الطريق؛ نطفيها ونتّكئ على سطح الأرض عندنا
+      built.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.computeBoundingBox();
+        const bb2 = o.geometry.boundingBox;
+        const w = bb2.max.x - bb2.min.x, d = bb2.max.z - bb2.min.z;
+        if (w > 40 || d > 40) (window.__big || (window.__big = [])).push((o.name || '?') + ' ' + Math.round(w) + 'x' + Math.round(d));
+      });
+      built.visible = !HIDE_RES;
       kit.group.add(built);
       resStats.houses += batch.stats.houses;
       resStats.tris += batch.stats.triangles;
@@ -526,7 +536,7 @@ async function main() {
       kit.update(dt, camera);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
+      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__big ? 'BIG:' + window.__big.slice(0,4).join('|') + ' · ' : '') + (window.__res ? window.__res.houses + ' بيت · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

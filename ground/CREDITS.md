@@ -32,3 +32,8 @@ the source images above plus procedural periodic noise. Regenerate with
 ## Fonts
 The QTA 7 fonts (cairo / lalezar / marhey / rakkas / reem-kufi) are **not** copied into this kit; the
 demo uses system UI fonts so no font licence travels with the module.
+
+## Date palm (patch 8)
+- `textures/palm_frond_1024.png`, `textures/palm_trunk_1024.png`: generated procedurally by
+  `tools/make_palm.py` in this repo (numpy + PIL). No third-party source, no photographic input.
+  Same licence as the rest of this kit's generated textures.

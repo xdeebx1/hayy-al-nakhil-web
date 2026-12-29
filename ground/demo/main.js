@@ -3,6 +3,7 @@ import { createGroundKit, TIME_PRESETS } from '../src/kit.js';
 import { createShopfrontStrip } from '../src/shopfront.js';
 import { loadSignTextures } from '../src/textures.js';
 import { createPropKit } from '../src/props.js';
+import { createPalmRow, loadPalmTextures } from '../src/palm.js';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -51,6 +52,13 @@ for (const side of [-1, 1]) {
   shops.push(strip);
 }
 
+// date palms: off unless asked for, because the lead owns what stands on the pavement
+if (q.get('palms') === '1') {
+  const palmTex = loadPalmTextures('../textures/');
+  const row = createPalmRow(kit, { side: 1, z0: -104, z1: 104, spacing: 12, inset: 1.5, seed: 5, textures: palmTex });
+  scene.add(row);
+}
+
 // ---------------------------------------------------------- views
 const VIEWS = {
   street: { pos: [2.2, 1.62, 62], target: [-0.4, 1.1, -20], fov: 52 },
@@ -65,6 +73,8 @@ const VIEWS = {
   walk:   { pos: [7.55, 1.62, 34.0], target: [8.7, 1.42, -12.0], fov: 55 },
   props:  { pos: [8.45, 1.45, -6.6], target: [9.45, 0.5, -9.9], fov: 62 },
   seam:   { pos: [5.6, 1.35, 12.6], target: [7.0, 0.55, 9.2], fov: 55 },
+  palms:  { pos: [3.1, 1.62, 30.0], target: [7.6, 4.4, -14.0], fov: 58 },
+  palm2:  { pos: [5.0, 1.55, 6.0], target: [8.3, 6.2, -16.0], fov: 62 },
 };
 function setView(timeName, viewName) {
   const h = TIME_PRESETS[timeName] ?? Number(timeName) ?? 12;

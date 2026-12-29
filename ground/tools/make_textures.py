@@ -90,29 +90,36 @@ al = im.split()[3].filter(ImageFilter.GaussianBlur(2.0))
 im.putalpha(al); im.save(T+'/manhole_512.png')
 
 # ---------- tar patch / trench ----------
-def patch(w,h,seam=7, tone=(0.88,0.88,0.9)):
-    mask = Image.new('L',(w,h),0); dr=ImageDraw.Draw(mask)
-    pts=[]
-    for i in range(24):
-        a = 2*np.pi*i/24
-        rr = 0.5 + 0.06*(np.sin(a*3)+0.6*np.sin(a*7))
-        pts.append((w/2 + np.cos(a)*w*0.46*rr, h/2 + np.sin(a)*h*0.46*rr))
+def patch(w, h, seam=6, tone=0.86):
+    """A road repair: the same asphalt a shade darker and flatter, cut with a straight-ish edge,
+    with a thin tar seam round the cut. Never black - the interior stays close to the road tone."""
+    rng = np.random.default_rng(11)
+    mask = Image.new('L', (w, h), 0); dr = ImageDraw.Draw(mask)
+    # rounded rectangle (superellipse) with a little edge jitter: reads as a saw cut
+    m = 8; n = 7; steps = 96; pts = []
+    for i in range(steps):
+        a = 2 * np.pi * i / steps
+        ca, sa = np.cos(a), np.sin(a)
+        x = np.sign(ca) * abs(ca) ** (2 / n) * (w / 2 - m)
+        y = np.sign(sa) * abs(sa) ** (2 / n) * (h / 2 - m)
+        pts.append((w / 2 + x + rng.normal(0, 1.1), h / 2 + y + rng.normal(0, 1.1)))
     dr.polygon(pts, fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(1.2))
-    inner = mask.filter(ImageFilter.MinFilter(seam*2+1))
-    seam_img = Image.new('L',(w,h),0); dr2=ImageDraw.Draw(seam_img)
-    arr_m = np.asarray(mask, np.float32)/255.0; arr_i = np.asarray(inner, np.float32)/255.0
-    seam_ring = np.clip(arr_m - arr_i, 0, 1)
-    tex = np.zeros((h,w,4), np.float32)
-    fill = np.asarray(Image.fromarray((norm(seamless_noise(max(w,h),((8,1.0),(16,0.6),(32,0.4))))*255).astype(np.uint8)).resize((w,h)), np.float32)/255.0
-    rgb = np.dstack([fill*0.085+0.026, fill*0.088+0.028, fill*0.092+0.030])
-    tex[...,:3] = rgb
-    alpha = arr_m*0.88
-    tex[...,:3] = tex[...,:3]*(1-seam_ring[...,None]) + np.array([0.022,0.022,0.024])*seam_ring[...,None]
-    tex[...,3] = np.clip(alpha + seam_ring, 0, 1)
-    soft = Image.fromarray((tex[...,3]*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2))
-    tex[...,3] = np.asarray(soft, np.float32)/255.0
-    return Image.fromarray((np.clip(tex,0,1)*255).astype(np.uint8),'RGBA')
+    arr_m = np.asarray(mask.filter(ImageFilter.GaussianBlur(0.7)), np.float32) / 255.0
+    arr_m = np.clip((arr_m - 0.35) * 3.0, 0, 1)                      # hard edge, 1px AA
+    inner = np.asarray(mask.filter(ImageFilter.MinFilter(seam * 2 + 1)).filter(ImageFilter.GaussianBlur(0.7)), np.float32) / 255.0
+    ring = np.clip(arr_m - np.clip((inner - 0.35) * 3.0, 0, 1), 0, 1)
+    fill = np.asarray(Image.fromarray((norm(seamless_noise(max(w, h), ((8, 1.0), (16, 0.6), (32, 0.4)))) * 255).astype(np.uint8)).resize((w, h)), np.float32) / 255.0
+    grain = np.asarray(Image.effect_noise((w, h), 26), np.float32) / 255.0 - 0.5
+    grit = np.asarray(Image.effect_noise((w, h), 46), np.float32) / 255.0 - 0.5
+    tone_rgb = np.array([0.94, 0.97, 1.00], np.float32)
+    body = ((0.268 + 0.030 * fill + 0.34 * grain + 0.26 * grit) * (tone / 0.86))[..., None] * tone_rgb
+    body = np.clip(body, 0.12, 0.46)
+    tex = np.zeros((h, w, 4), np.float32)
+    tex[..., :3] = body
+    seam_rgb = np.array([0.130, 0.133, 0.140], np.float32)            # tar seam: darker, not black
+    tex[..., :3] = tex[..., :3] * (1 - ring[..., None]) + seam_rgb * ring[..., None]
+    tex[..., 3] = np.clip(np.maximum(arr_m, ring), 0, 1)
+    return Image.fromarray((np.clip(tex, 0, 1) * 255).astype(np.uint8), 'RGBA')
 patch(512,512).save(T+'/patch_tar_512.png')
 patch(1024,256).save(T+'/trench_1024.png')
 

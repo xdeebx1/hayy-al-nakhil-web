@@ -200,3 +200,30 @@ together, so signs light up at dusk and go dark at dawn with the lamps.
   front of the wall face, behind the glass (glass moved to 7.5 cm out). Grille frontages get a panel too.
   Night emissive is 0.22 + 1.7 * lampLevel.
 - Café plastic dropped to 0xa7a298 at roughness 0.95.
+
+## Patch 8: date palm, and road patches that stopped reading as holes
+
+### Palm (`src/palm.js`, textures from `tools/make_palm.py`)
+- `loadPalmTextures(basePath)`, `createPalm({ textures, seed, height, lean })`,
+  `createPalmRow(kit, { side, z0, z1, spacing, inset, seed, textures })`.
+- The frond arc is baked into the card geometry: each frond is a strip whose spine follows a cubic
+  bezier, rising off the crown and then bending down at the tip. Rotating a flat card cannot do this.
+  Dead fronds use the same builder with the `'drop'` curve, so they hang straight down and inward.
+- Crown: 18 green fronds rolled slightly on their own axis + 3 upright spears + 4 dead brown fronds.
+  Far LOD at 42 m: 7 green, 2 dead, 5-segment cards. `userData.setLOD(dist)` switches.
+- Trunk: one tapered cylinder, 10 sides, ring pattern in `textures/palm_trunk_1024.png` (diamond leaf
+  bases). No modelled rings. A short darker boot skirt hides the join under the crown.
+- Frond atlas is one 1024 texture: v 0-0.5 green pinnae, v 0.5-1 brown. `alphaTest 0.42`,
+  `DoubleSide`, no transparency sorting.
+- Demo: `demo/palm.html` is the isolated showcase (`front` / `side` / `crown` / `close` views against
+  the sky). In the street demo, palms are off by default: `?palms=1` adds a row on the +x pavement at
+  12 m spacing, with views `palms` and `palm2`.
+- Triangles: about 3.1 k near, 1.1 k far per palm.
+
+### Road patches
+The patches were reading as black holes because the texture was flat and far darker than the asphalt.
+They are now cut from the same asphalt tone with the same aggregate speckle: body albedo about 0.27 with
++-0.06 grain, a thin tar rim about 0.13, `alphaTest 0.5`, roughness 0.96, laid at y = 0.006 with
+polygon offset so they neither z-fight nor cast a shadow onto the road. Measured in the render: patch
+mean luminance 79-90 against road 83-92, patch detail std 9-12 against road 7-12. They read as repairs
+at a glance, not as decals. 22 patches over 240 m.

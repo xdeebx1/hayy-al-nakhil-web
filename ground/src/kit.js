@@ -97,7 +97,7 @@ export function createGroundKit(opts = {}) {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const patchMat = new THREE.MeshStandardMaterial({
-    map: T.patch, transparent: true, roughness: 0.9, metalness: 0, depthWrite: false,
+    map: T.patch, transparent: false, alphaTest: 0.5, roughness: 0.96, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
   const trenchMat = patchMat.clone();
@@ -153,12 +153,12 @@ export function createGroundKit(opts = {}) {
   }
 
   // tar patches + a repaired trench
-  for (let i = 0; i < 30; i++) {
-    const w = 1.6 + rnd() * 3.4, l = 1.4 + rnd() * 3.2;
-    decal(patchMat, w, l, (rnd() - 0.5) * (roadWidth - w - 1), (rnd() - 0.5) * (length - 20), 0.026, rnd() * Math.PI);
+  for (let i = 0; i < 22; i++) {
+    const w = 1.2 + rnd() * 2.1, l = 1.1 + rnd() * 2.0;
+    decal(patchMat, w, l, (rnd() - 0.5) * (roadWidth - w - 1), (rnd() - 0.5) * (length - 20), 0.006, rnd() * Math.PI);
   }
-  decal(trenchMat, roadWidth - 0.6, 1.5, 0, 12, 0.028, 0);
-  decal(trenchMat, 1.3, 34, -2.4, -58, 0.028, Math.PI / 2);
+  decal(trenchMat, roadWidth - 0.6, 1.5, 0, 12, 0.007, 0);
+  decal(trenchMat, 1.3, 34, -2.4, -58, 0.007, Math.PI / 2);
 
   // wet kerbside response
   for (const s of [-1, 1]) decal(wetMat, 0.95, length, s * (halfW - 0.75), 0, 0.03, 0, [1, length / 30]);

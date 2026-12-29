@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGroundKit, TIME_PRESETS } from '../../ground/src/kit.js';
+import { loadPalmTextures, createPalmRow } from '../../ground/src/palm.js';
 import { PALETTE, makeMaterials, mashrabiyaTexture, shutterTexture, signTexture } from './materials.js';
 import { buildHouse, box, mulberry } from './buildings.js';
 import { makeDatePalm, makeLampPost, makeCrates, makeBench, makeChair, makeCables, frondTexture, trunkTexture } from './props.js';
-import { createCarMesh } from './car.js';
 
 const app = {};
 window.__app = app;
@@ -131,20 +131,38 @@ async function init() {
   const bn = makeBench(mats); bn.position.set(-3.2, WALK_H, -(ROAD_HALF + 1.6)); world.add(bn);
   const ch = makeChair(mats); ch.position.set(6.4, WALK_H, ROAD_HALF + 1.5); ch.rotation.y = -0.5; world.add(ch);
 
-  const CARS_ON = false;   // العربيات القديمة من الحزمة اتشالت — هنبني عربيات حديثة بالكود
-  const car = createCarMesh(0x2f6f8f).group;
-  car.visible = CARS_ON;
-  car.position.set(11.5, kit.lines.roadY, ROAD_HALF - 1.1);
-  car.rotation.y = Math.PI / 2;
-  car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  world.add(car);
-  const car2 = createCarMesh(0xb6302c).group;
-  car2.visible = CARS_ON;
-  car2.position.set(-16.5, kit.lines.roadY, -(ROAD_HALF - 1.1));
-  car2.rotation.y = -Math.PI / 2;
-  car2.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  world.add(car2);
-
+  // ---- عربيات الحزمة الأصلية: كل الـ١٤، مركونة على الرصيف وفي الحارة ----
+  const VEHICLES = [
+    ['saloon',   -2.55,  -30,  0],
+    ['habba',     2.55,  -22,  Math.PI],
+    ['highland', -2.55,  -14,  0],
+    ['dabbab',    2.55,   -6,  Math.PI],
+    ['shas',     -2.55,    2,  0],
+    ['trail',     2.55,   10,  Math.PI],
+    ['desert',   -2.55,   18,  0],
+    ['hilux',     2.55,   26,  Math.PI],
+    ['hiace',    -1.75,  -26,  0],
+    ['cyber',     1.75,  -10,  Math.PI],
+    ['truck',    -1.75,   14,  0],
+    ['tanker',    1.75,   30,  Math.PI],
+    ['moto',     -3.05,   24,  0],
+    ['cycle',     3.05,  -34,  Math.PI],
+  ];
+  app.vehicles = [];
+  for (const [name, vx, vz, ry] of VEHICLES) {
+    new GLTFLoader().load(`./assets/models/vehicles/${name}.glb`, (gltf) => {
+      const v = gltf.scene;
+      const bb = new THREE.Box3().setFromObject(v);
+      v.position.y -= bb.min.y;              // العجل على الأرض بالظبط
+      v.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      const holder = new THREE.Group();
+      holder.add(v);
+      holder.position.set(vx, kit.lines.roadY, vz);
+      holder.rotation.y = ry;
+      scene.add(holder);
+      app.vehicles.push(holder);
+    }, undefined, (e) => console.error('VEHICLE FAIL', name, e.message));
+  }
   // ---- ناس ----
   try {
     const gltf = await new GLTFLoader().loadAsync('./assets/people.glb');

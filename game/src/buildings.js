@@ -492,3 +492,36 @@ export function mulberry(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// دمج ميش البيت حسب المادة: ٦٠ نداء رسم للبيت بقوا ١٠–١٢. البيت ساكن، فالدمج آمن.
+export function mergeByMaterial(root) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  const victims = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    if (Array.isArray(o.material) || !o.material) return;
+    if (o.userData && o.userData.noMerge) return;
+    const key = o.material.uuid;
+    let b = buckets.get(key);
+    if (!b) { b = { mat: o.material, geos: [], cast: false, receive: false }; buckets.set(key, b); }
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(o.matrixWorld);
+    b.geos.push(g);
+    if (o.castShadow) b.cast = true;
+    if (o.receiveShadow) b.receive = true;
+    victims.push(o);
+  });
+  for (const o of victims) { if (o.parent) o.parent.remove(o); }
+  const out = new THREE.Group();
+  out.name = 'merged';
+  for (const b of buckets.values()) {
+    if (!b.geos.length) continue;
+    const m = new THREE.Mesh(mergeList(b.geos), b.mat);
+    m.castShadow = b.cast;
+    m.receiveShadow = b.receive;
+    out.add(m);
+  }
+  root.add(out);
+  return out;
+}

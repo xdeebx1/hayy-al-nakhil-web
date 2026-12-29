@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGroundKit, TIME_PRESETS } from '../../ground/src/kit.js';
 import { loadPalmTextures, createPalmRow } from '../../ground/src/palm.js';
 import { PALETTE, makeMaterials, mashrabiyaTexture, shutterTexture, signTexture } from './materials.js';
-import { buildHouse, box, mulberry } from './buildings.js';
+import { buildHouse, box, mulberry, mergeByMaterial } from './buildings.js';
 import { makeDatePalm, makeLampPost, makeCrates, makeBench, makeChair, makeCables, frondTexture, trunkTexture } from './props.js';
 
 const app = {};
@@ -97,6 +97,7 @@ async function init() {
   let x = -30;
   for (const b of north) {
     const g = buildHouse(mats, b);
+    mergeByMaterial(g);
     g.position.set(x + b.w / 2, WALK_H, -(ROAD_HALF + WALK_W) - b.d / 2);
     world.add(g);
     x += b.w + 0.6;
@@ -110,6 +111,7 @@ async function init() {
   x = -22;
   for (const b of south) {
     const g = buildHouse(mats, b);
+    mergeByMaterial(g);
     g.position.set(x + b.w / 2, WALK_H, (ROAD_HALF + WALK_W) + b.d / 2);
     g.rotation.y = Math.PI;
     world.add(g);
@@ -125,6 +127,7 @@ async function init() {
       wallMat: walls[Math.floor(rnd() * walls.length)],
       ground: i % 3 === 0 ? 'arcade' : 'house',
     });
+    mergeByMaterial(g);
     g.position.set(-44 + i * 6.5 + rnd() * 3, WALK_H, side * (ROAD_HALF + WALK_W + 14 + rnd() * 26));
     if (side > 0) g.rotation.y = Math.PI;
     world.add(g);

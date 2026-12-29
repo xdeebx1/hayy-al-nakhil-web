@@ -125,10 +125,8 @@ async function main() {
         if (d < bd) { bd = d; dir = Math.atan2(bx - ax, bz - az); }
       }
     }
-    camera.position.set(SPAWN[0], localElev + 1.7, SPAWN[1]);
-    camera.rotation.set(0.0, dir, 0);
-    ground.position.y = localElev - 0.4;
     ROADY = localElev + 0.06;
+    var __spawn = { x: SPAWN[0], z: SPAWN[1], y: localElev, dir };
 
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -142,6 +140,11 @@ async function main() {
     scene.fog = new THREE.Fog(0xc6d4dc, 900, 6000);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 12000);
     camera.rotation.order = 'YXZ';
+    if (typeof __spawn !== 'undefined') {
+      camera.position.set(__spawn.x, __spawn.y + 1.7, __spawn.z);
+      camera.rotation.set(0.0, __spawn.dir, 0);
+      ground.position.y = __spawn.y - 0.4;
+    }
 
     scene.add(new THREE.HemisphereLight(0xd8e6ee, 0xb9a888, 1.5));
     const sun = new THREE.DirectionalLight(0xfff3e2, 2.5);

@@ -275,6 +275,7 @@ async function main() {
       const built = batch.build();
       // مسطحات العشب/التراب في الوحدة تمتد على الطريق؛ نطفيها ونتّكئ على سطح الأرض عندنا
       // مسطحات العشب والتراب في الوحدة تمتد على الطريق، نطفيها
+      built.position.x = side * 5.0;   // البيت يتراجع عن حدّ الرصيف: صحنه كان يمتد على الطريق
       built.visible = !HIDE_RES;
       kit.group.add(built);
       resStats.houses += batch.stats.houses;

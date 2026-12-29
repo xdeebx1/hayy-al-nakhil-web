@@ -25,7 +25,7 @@ function parseBuildings(b) {
     const pts = [];
     for (let k = 0; k < nv; k++) {
       const x = dv.getInt32(o, true) * DL; o += 4;
-      const y = dv.getInt32(o + 4, true) * DL; o += 4;
+      const y = dv.getInt32(o, true) * DL; o += 4;
       pts.push([x, y]);
     }
     out.push({ h, elev, pts });

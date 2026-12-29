@@ -134,6 +134,8 @@ async function init() {
   }
 
   // ---- كتلة مدينة في البعد ----
+  const farGroup = new THREE.Group();
+  farGroup.name = 'far-city';
   const far = mulberry(777);
   const farMats = [mats.wallSand, mats.wallOchre, mats.wallCream, mats.wallChalk, mats.wallBlue];
   for (let i = 0; i < 80; i++) {
@@ -145,8 +147,8 @@ async function init() {
     const b = new THREE.Mesh(box(w, hh, d, 3), farMats[Math.floor(far() * farMats.length)]);
     b.position.set(px, hh / 2 - 0.4, pz);
     b.rotation.y = far() * Math.PI;
-    b.castShadow = true; b.receiveShadow = true;
-    world.add(b);
+    b.castShadow = false; b.receiveShadow = true;
+    farGroup.add(b);
   }
 
   // ---- سدّ آخر الشارع: كتلة مبانٍ بعيدة بدل ما الطريق يخلص في الفراغ ----
@@ -156,9 +158,14 @@ async function init() {
     const b = new THREE.Mesh(box(bw, bh, bd, 3), farMats[Math.floor(far() * farMats.length)]);
     b.position.set(bx, bh / 2 - 0.4, -78 - far() * 14);
     b.rotation.y = far() * 0.4 - 0.2;
-    b.castShadow = true; b.receiveShadow = true;
-    world.add(b);
+    b.castShadow = false; b.receiveShadow = true;
+    farGroup.add(b);
   }
+  // ٨٩ كتلة بعيدة = ٨٩ نداء رسم. بتندمج في ميش لكل مادة، وبرة خريطة الظل (مش شايفينها أصلًا).
+  mergeByMaterial(farGroup);
+  farGroup.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  world.add(farGroup);
+
   const haze = new THREE.Mesh(new THREE.PlaneGeometry(420, 90),
     new THREE.MeshBasicMaterial({ color: 0xcfd8dc, transparent: true, opacity: 0.28, depthWrite: false }));
   haze.position.set(0, 26, -170);

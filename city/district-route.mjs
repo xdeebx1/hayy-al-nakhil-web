@@ -8,7 +8,8 @@ try {
   addEventListener('pagehide', () => app.dispose && app.dispose());
   if (hud) {
     const s = app.stats;
-    hud.textContent = s.buildings + ' بصمة · ' + s.inside + ' جوّه المستطيل · ' + s.streets + ' شارع · WSAD أو اسحب';
+    hud.textContent = s.buildings + ' بصمة · ' + s.inside + ' جوّه المستطيل · ' + s.streets + ' شارع · WASD أو اسحب' +
+      (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : '');
   }
   window.__district = app;
 } catch (e) {

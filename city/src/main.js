@@ -483,7 +483,8 @@ async function init() {
   let acc = 0;
   app.frames = 0;
   app.paused = false;
-  app.pauseAfter = new URLSearchParams(location.search).has('pause') ? 40 : 0;
+  const _q = new URLSearchParams(location.search);
+  app.pauseAfter = Number(_q.get('frames')) > 0 ? Number(_q.get('frames')) : (_q.has('pause') ? 40 : 0);
   app.t0 = performance.now();
   app.fpsTarget = TARGET_FPS;
   (function loop(t) {

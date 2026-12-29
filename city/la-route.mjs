@@ -118,6 +118,7 @@ async function main() {
       const bins = new Array(nx * nz);
       for (const b of buildings) {
         if (!Number.isFinite(b.elev) || b.pts.length < 3) continue;
+        if (b.elev < -5 || b.elev > 700) continue;   // قيم شاذة في المصدر: أرض لوس أنجلوس بين ٠ و٦٠٠ م
         let cx = 0, cz = 0;
         for (const p of b.pts) { cx += p[0]; cz += p[1]; }
         cx /= b.pts.length; cz /= b.pts.length;
@@ -132,6 +133,7 @@ async function main() {
         const a = bins[i]; if (!a) continue;
         a.sort((x, y) => x - y); H[i] = a[a.length >> 1]; known[i] = 1;
       }
+      for (let i = 0; i < H.length; i++) if (known[i]) H[i] = Math.min(700, Math.max(-5, H[i]));
       for (let pass = 0; pass < 500; pass++) {
         let added = 0;
         const snap = H.slice(), ks = known.slice();
@@ -161,7 +163,8 @@ async function main() {
         const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
         const a = H[iz * nx + ix], b2 = H[iz * nx + ix + 1];
         const c2 = H[(iz + 1) * nx + ix], d2 = H[(iz + 1) * nx + ix + 1];
-        return (a * (1 - tx) + b2 * tx) * (1 - tz) + (c2 * (1 - tx) + d2 * tx) * tz;
+        const v = (a * (1 - tx) + b2 * tx) * (1 - tz) + (c2 * (1 - tx) + d2 * tx) * tz;
+        return Math.min(700, Math.max(-5, v));
       };
       return { nx, nz, CELL, mnx, mnz, H, at };
     })();

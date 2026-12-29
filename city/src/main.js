@@ -133,6 +133,9 @@ async function init() {
       ground: i % 3 === 0 ? 'arcade' : 'house',
     });
     mergeByMaterial(g);
+    // البيوت اللي ورا الصف مش بتعمل ظل: ضوء الشمس عالي وظلها مش بيوصل الشارع،
+    // وبندفع تمنها كل مرة خريطة الظل بتتحدث
+    g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     g.position.set(-44 + i * 6.5 + rnd() * 3, WALK_H, side * (ROAD_HALF + WALK_W + 14 + rnd() * 26));
     if (side > 0) g.rotation.y = Math.PI;
     world.add(g);

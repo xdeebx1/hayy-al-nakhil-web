@@ -109,7 +109,7 @@ async function main() {
     // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
     const q = new URLSearchParams(location.search);
     const SPAWN = [1884.8, 3356.8];
-    let localElev = GROUND, be = 1e9;
+    let localElev = 85, be = 1e9;
     for (const b of buildings) {
       const cx = (b.pts[0][0] + b.pts[1][0]) / 2, cz = (b.pts[0][1] + b.pts[1][1]) / 2;
       const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);

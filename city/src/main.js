@@ -181,6 +181,7 @@ async function init() {
       scene.add(holder);
       app.vehicles.push(holder);
       if (app.cam) app.cam.dirty = true;
+      needsRedraw = true;
     }, undefined, (e) => console.error('VEHICLE FAIL', name, e.message));
   } };
   setTimeout(loadVehicles, 2000);
@@ -335,9 +336,12 @@ async function init() {
   let warmUntil = performance.now() + 6000;
   THREE.DefaultLoadingManager.onLoad = () => { cam.dirty = true; };
   // إعادة رسم مستقلة عن rAF: التاب في الخلفية مش بيشغّل rAF، فاللقطة كانت بتفضل قديمة
-  const renderNow = () => { if (!app.ready) return; kit.update(1 / 60, camera); renderer.render(scene, camera); };
-  setInterval(() => { if (app.ready) renderNow(); }, 900);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderNow(); });
+  let needsRedraw = true;
+  const renderNow = () => { if (!app.ready) return; kit.update(1 / 60, camera); renderer.render(scene, camera); needsRedraw = false; };
+  // المؤقّت بيرسم بس لما يكون فيه سبب — مش كل ثانية، وإلا الصفحة بتفضل مشغولة على أي جهاز ضعيف
+  setInterval(() => { if (app.ready && needsRedraw) renderNow(); }, 500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { needsRedraw = true; renderNow(); } });
+  THREE.DefaultLoadingManager.onLoad = () => { needsRedraw = true; };
   let last = performance.now();
   (function loop(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;

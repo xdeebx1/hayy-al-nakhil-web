@@ -111,7 +111,7 @@ async function init() {
   const palms = [];
   const pitSet = new Set(kit.lines.treePitZs.map((z) => Math.round(z * 2) / 2));
   let pi = 0;
-  for (const side of [-1, 1]) {
+  for (const side of (false ? [-1, 1] : [])) {   // النخيل موقوف لحد ما يبقى فيه نخلة مضبوطة
     for (const z of kit.along(-34, 26, 7.5)) {
       if (pitSet.has(Math.round(z * 2) / 2)) continue;
       const p = makeDatePalm({ h: 7.6 + (pi % 4) * 0.8, seed: pi + 1 });

@@ -271,7 +271,7 @@ async function main() {
     if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(1024, 1024);
     // الضباب في العدة كثيف لمدينة واحدة قصيرة: ١٧٢ م مدى الظهور فيصير كل بعيد كتلة كريمية.
     // نخففه إلى نحو ٥٧٠ م فيبقى القريب نظيفاً ويتلاشى البعيد تدريجياً.
-    for (const p of Object.values(TIME_PRESETS)) p.fogD *= 0.30;
+    for (const p of Object.values(TIME_PRESETS)) p.fogD *= 0.17;   // مدى ظهور ~١٠٠٠ م بدل ٥٧٠
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
@@ -480,7 +480,11 @@ async function main() {
       const h = Math.max(2.5, Math.min(b.h, 320));
       maxH = Math.max(maxH, h);
       // عائلات الخامة: بياض/دهان وطوب للواطئ، خرسانة للمتوسط، خرسانة داكنة للعالي
-      const k = h > 60 ? 3 : h > 18 ? 2 : ((lowIdx++ & 1) ? 1 : 0);
+      // عائلة الخامة بضجيج مكاني: الجيران ما يتشاركون عائلة، والشارع يخلط بياض وطوب وخرسانة
+      const gx2 = Math.floor(b.pts[0][0] / 15), gz2 = Math.floor(b.pts[0][1] / 15);
+      let hh = (gx2 * 73856093) ^ (gz2 * 19349663) ^ ((lowIdx++) * 83492791);
+      hh = Math.abs(hh) % 8;
+      const k = h > 60 ? 3 : (hh < 3 ? 0 : hh < 5 ? 2 : hh < 7 ? 1 : 3);
       let cx = 0, cz = 0;
       for (const p of b.pts) { cx += p[0]; cz += p[1]; }
       cx /= b.pts.length; cz /= b.pts.length;

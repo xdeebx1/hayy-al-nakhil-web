@@ -247,7 +247,10 @@ export function buildFacades({ buildings = [], houses = null, spawn, radius = 15
     const gc = new Float32Array(glass.length);
     for (let i = 1; i < glass.length; i += 3) {
       const t = Math.min(1, Math.max(0, (glass[i] - mn) / span));
-      const v = 0.42 + 0.86 * Math.pow(t, 0.7);
+      // تفاوت لكل نافذة على حدة: نفس الزجاج لا يتكرر بنفس القيمة في الشارع
+      const px2 = glass[i - 1], pz2 = glass[i + 1];
+      const hq = Math.abs(Math.sin(px2 * 12.9898 + pz2 * 78.233 + glass[i] * 37.719) * 43758.5453) % 1;
+      const v = (0.34 + 0.92 * Math.pow(t, 0.7)) * (0.74 + 0.52 * hq);
       gc[i - 1] = v * 0.97; gc[i] = v * 0.99; gc[i + 1] = v;
     }
     glass.__colors = gc;

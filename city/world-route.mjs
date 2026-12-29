@@ -20,7 +20,7 @@ async function main() {
     const buildings = bs.buildings || bs;
     const streets = st.streets || st;
     // مركز الحي: أكثف مربع كيلومتر في المستطيل (نزل السمّان عند سفح الهضبة)
-    const CENTRE = [400, 300];
+    const CENTRE = [1417.8, -520.3];   // أكثف شريحة كيلومتر في المستطيل (4_2)
     const near = buildings
       .map((b) => ({ b, d: Math.hypot(b.centroid[0] - CENTRE[0], b.centroid[1] - CENTRE[1]) }))
       .sort((a, b) => a.d - b.d);
@@ -39,7 +39,7 @@ async function main() {
     // نختار أطول شارع قريب ونقف في نصه ناظرين على طوله — أول فريم لازم يبان شارع
     let bestLen = 0, spawn = { x: CENTRE[0], z: CENTRE[1], dir: 0 };
     for (const s2 of streets) {
-      const line = s2.centreline || [];
+      const line = s2.pts || s2.centreline || [];
       if (line.length < 2) continue;
       let len = 0, hit = false;
       for (let i = 0; i < line.length - 1; i++) {
@@ -82,7 +82,7 @@ async function main() {
     const net = createStreetNetwork(kit, { renderer });
     let segCount = 0;
     for (const st2 of streets) {
-      const line = st2.centreline;
+      const line = st2.pts || st2.centreline;
       if (!line || line.length < 2) continue;
       if (!line.some((p) => Math.hypot(p[0] - CENTRE[0], p[1] - CENTRE[1]) < MID)) continue;
       net.addSegment({

@@ -238,7 +238,11 @@ async function main() {
       scene, renderer, basePath: '../ground/textures',
       length: 160, roadWidth: SPAWN_W, walkWidth: 2.4, sidewalk: 'concrete',
     });
-    if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(512, 512);
+    if (SOFTWARE_GL) {   // برمجي: الظلال تُسقِط الصفحة، فنُلغيها للقطة فقط
+      if (kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(512, 512);
+      renderer.shadowMap.enabled = false;
+      if (kit.sun) kit.sun.castShadow = false;
+    }
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م

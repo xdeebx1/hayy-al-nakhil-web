@@ -227,6 +227,92 @@ async function init() {
     kit.update(1 / 60, camera);
     renderer.render(scene, camera);
   };
+
+  // ---- تحكم: WASD + ماوس على الديسكتوب، وعصا + منطقة نظر على الموبايل ----
+  const cam = {
+    pos: new THREE.Vector3(1.9, 1.70, 32.5),
+    yaw: Math.PI, pitch: -0.02,
+    keys: {}, look: null, move: null,
+  };
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+  addEventListener('keydown', (e) => { cam.keys[e.code] = true; });
+  addEventListener('keyup', (e) => { cam.keys[e.code] = false; });
+
+  const cv = renderer.domElement;
+  cv.style.touchAction = 'none';
+  let dragging = false, lastX = 0, lastY = 0;
+  cv.addEventListener('pointerdown', (e) => {
+    if (isTouch) return;
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    cam.yaw -= (e.clientX - lastX) * 0.0028;
+    cam.pitch = Math.max(-1.1, Math.min(0.9, cam.pitch - (e.clientY - lastY) * 0.0024));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  addEventListener('pointerup', () => { dragging = false; });
+
+  if (isTouch) {
+    const stick = document.createElement('div');
+    stick.style.cssText = 'position:fixed;left:22px;bottom:22px;width:118px;height:118px;border-radius:59px;' +
+      'background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);z-index:40;touch-action:none';
+    const knob = document.createElement('div');
+    knob.style.cssText = 'position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:25px;' +
+      'background:rgba(255,255,255,.34);touch-action:none';
+    stick.appendChild(knob); document.body.appendChild(stick);
+    let sid = null, sx = 0, sy = 0;
+    stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; sx = e.clientX; sy = e.clientY; });
+    stick.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== sid) return;
+      const dx = Math.max(-38, Math.min(38, e.clientX - sx));
+      const dy = Math.max(-38, Math.min(38, e.clientY - sy));
+      knob.style.transform = `translate(${dx}px,${dy}px)`;
+      cam.move = { x: dx / 38, y: dy / 38 };
+    });
+    const endStick = (e) => { if (e.pointerId === sid) { sid = null; cam.move = null; knob.style.transform = ''; } };
+    stick.addEventListener('pointerup', endStick);
+    stick.addEventListener('pointercancel', endStick);
+    cv.addEventListener('pointerdown', (e) => { cam.look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+    cv.addEventListener('pointermove', (e) => {
+      if (!cam.look || e.pointerId !== cam.look.id) return;
+      cam.yaw -= (e.clientX - cam.look.x) * 0.004;
+      cam.pitch = Math.max(-1.1, Math.min(0.9, cam.pitch - (e.clientY - cam.look.y) * 0.003));
+      cam.look.x = e.clientX; cam.look.y = e.clientY;
+    });
+    addEventListener('pointerup', () => { cam.look = null; });
+  }
+
+  app.controls = true;
+  app.cam = cam;
+  function tick(dt) {
+    const f = (cam.keys.KeyW ? 1 : 0) - (cam.keys.KeyS ? 1 : 0) - (cam.move ? cam.move.y : 0);
+    const r = (cam.keys.KeyD ? 1 : 0) - (cam.keys.KeyA ? 1 : 0) + (cam.move ? cam.move.x : 0);
+    const sp = (cam.keys.ShiftLeft ? 6.0 : 3.2);
+    const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
+    let vx = (-sinY * f + cosY * r), vz = (-cosY * f - sinY * r);
+    const len = Math.hypot(vx, vz);
+    if (len > 1) { vx /= len; vz /= len; }
+    cam.pos.x += vx * sp * dt;
+    cam.pos.z += vz * sp * dt;
+    cam.pos.x = Math.max(-6.4, Math.min(6.4, cam.pos.x));
+    cam.pos.z = Math.max(-58, Math.min(52, cam.pos.z));
+    cam.pos.y = 1.70;
+    camera.position.copy(cam.pos);
+    camera.rotation.set(0, 0, 0);
+    camera.rotateY(cam.yaw);
+    camera.rotateX(cam.pitch);
+    kit.update(dt, camera);
+    renderer.render(scene, camera);
+  }
+  let last = performance.now();
+  (function loop(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (app.ready) tick(dt);
+    requestAnimationFrame(loop);
+  })(last);
+
   app.views = Object.keys(views);
   app.kit = kit;
   app.ready = true;

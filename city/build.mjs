@@ -13,7 +13,7 @@ await esbuild.build({entryPoints:['giza-route.mjs'],bundle:true,minify:false,for
   alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},logLevel:'silent'});
 cpSync('giza.html','dist/giza/index.html');
 await esbuild.build({entryPoints:['district-route.mjs'],bundle:true,minify:false,format:'iife',target:['es2020'],outfile:'dist/district/district.js',
-  alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},logLevel:'silent'});
+  alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},define:{'__COMMIT__':JSON.stringify(COMMIT)},logLevel:'silent'});
 cpSync('district.html','dist/district/index.html');
 cpSync('assets','dist/assets',{recursive:true});
 cpSync('../ground/src','dist/ground/src',{recursive:true});

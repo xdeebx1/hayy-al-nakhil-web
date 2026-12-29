@@ -494,7 +494,7 @@ export function mulberry(a) {
 }
 
 // دمج قوائم الهندسة (position/normal/uv) في بافر واحد
-function mergeList(list) {
+export function mergeList(list) {
   const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
   let total = 0;
   for (const g of parts) total += g.attributes.position.count;

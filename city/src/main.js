@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGroundKit, TIME_PRESETS } from '../../ground/src/kit.js';
 import { loadPalmTextures, createPalmRow } from '../../ground/src/palm.js';
 import { PALETTE, makeMaterials, mashrabiyaTexture, shutterTexture, signTexture } from './materials.js';
-import { buildHouse, box, mulberry, mergeByMaterial } from './buildings.js';
+import { buildHouse, box, mulberry, mergeByMaterial, mergeList } from './buildings.js';
 import { makeDatePalm, makeLampPost, makeCrates, makeBench, makeChair, makeCables, frondTexture, trunkTexture } from './props.js';
 
 const app = {};
@@ -164,6 +164,35 @@ async function init() {
   haze.position.set(0, 26, -170);
   scene.add(haze);
 
+  // النخيل: ٧ نخلات × ~٢٥ كارت = مئات نداءات الرسم. بناخد LOD القريب بس وندمجه حسب المادة،
+  // والمواد بقت مشتركة بين النخل كله، فالصف بيطلع في ٤ نداءات.
+  function mergePalmRow(row) {
+    row.updateMatrixWorld(true);
+    const buckets = new Map();
+    row.children.forEach((palm) => {
+      const near = palm.children[0];
+      if (!near) return;
+      near.updateMatrixWorld(true);
+      near.traverse((o) => {
+        if (!o.isMesh) return;
+        let b = buckets.get(o.material.uuid);
+        if (!b) { b = { mat: o.material, geos: [] }; buckets.set(o.material.uuid, b); }
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(o.matrixWorld);
+        b.geos.push(g);
+      });
+    });
+    row.clear();
+    for (const b of buckets.values()) {
+      if (!b.geos.length) continue;
+      const m = new THREE.Mesh(mergeList(b.geos), b.mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      row.add(m);
+    }
+    return row;
+  }
+
   // ---- نخيل على الرصيف، بعيد عن حُفر الشجر اللي عملها الكيت ----
   const palms = [];
   // نخيل البلد الجاهز من كيت الأرض: صف على كل رصيف، ١٢ م، بعيد عن واجهات المحلات
@@ -173,6 +202,7 @@ async function init() {
     const row = createPalmRow(kit, {
       side, z0: -46, z1: 34, spacing: 12, inset: 1.5, seed: pseed++, textures: palmTex,
     });
+    mergePalmRow(row);
     scene.add(row);
     palms.push(row);
   }

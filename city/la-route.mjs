@@ -236,6 +236,7 @@ async function main() {
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
     const SOFTWARE_GL = /swiftshader|software|llvmpipe/i.test(gpuName);
+    window.__softGL = SOFTWARE_GL;   // sky.js يتخطى PMREM عليه
     if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(1024, 1024);
     window.__gpu = gpuName.slice(0, 40) + (SOFTWARE_GL ? ' (soft)' : '');
     kit.setTimeOfDay(12.4);

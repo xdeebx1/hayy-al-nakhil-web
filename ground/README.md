@@ -172,3 +172,20 @@ together, so signs light up at dusk and go dark at dawn with the lamps.
   point light, only for units within 45 m of the camera.
 - Dusk palette cooled: purple horizon and haze, blue-grey fog and hemisphere so shadowed faces go
   blue, warm sun kept only where it falls.
+
+## Patch 6 changes
+
+- Dusk fog and haze pulled to neutral grey (`#6d6f76` / `#a49c9c`); purple now lives only in the sky
+  gradient near the horizon. The hemisphere sky colour was desaturated too (`#5a6270`) but the mauve
+  was coming from the fog, not the hemi.
+- Awning width capped at 2.85 m and at unit width - 1.3 m, so no awning spans a whole unit.
+- Awning heights 2.86-3.36 m, sign plates 3.22-4.13 m, plate widths 1.5-2.85 m: the run no longer
+  reads as one level band.
+- Shopfront trim desaturated (lerped 45% toward `#6f6a63`). At dusk the trim still goes warm orange on
+  the sunlit side; that is the low sun hitting it, not the paint.
+- Café seating has three variants: `cafeSet(side, z, inset, variant)` with 0 = two chairs + round
+  table, 1 = four chairs + table, 2 = slatted bench + table + one chair. Omit `variant` for a seeded
+  pick; `scatter` cycles 0, 1, 2 so neighbours differ. Whole prop kit is 3.96 k triangles for 220 m.
+- Demo: `walk` camera moved off the building line (x 7.55, 2.6 m out) so the near awning is not
+  overhead; new `props` view at eye height beside a café set; `window.__probeCafe(side, z, inset, v)`
+  drops one café variant in front of the camera for inspection.

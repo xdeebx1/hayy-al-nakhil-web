@@ -60,7 +60,8 @@ const VIEWS = {
   pit:    { pos: [8.2, 1.55, 4.0], target: [8.64, 0.15, -9.0], fov: 50 },
   shop:   { pos: [6.6, 1.62, 22.0], target: [11.4, 1.5, 6.0], fov: 55 },
   shop2:  { pos: [9.4, 1.62, 26.0], target: [11.3, 2.2, 10.0], fov: 50 },
-  walk:   { pos: [8.9, 1.62, 34.0], target: [9.5, 1.45, -10.0], fov: 55 },
+  walk:   { pos: [7.55, 1.62, 34.0], target: [8.7, 1.42, -12.0], fov: 55 },
+  props:  { pos: [8.45, 1.45, -6.6], target: [9.45, 0.5, -9.9], fov: 62 },
 };
 function setView(timeName, viewName) {
   const h = TIME_PRESETS[timeName] ?? Number(timeName) ?? 12;
@@ -73,6 +74,7 @@ function setView(timeName, viewName) {
   return h;
 }
 window.__setView = setView;
+window.__probeCafe = (side, z, inset, v) => { const g = props.cafeSet(side, z, inset, v); props.group.add(g); return g.position.toArray(); };
 
 // free look / walk
 let drag = false, yaw = 0, pitch = 0;

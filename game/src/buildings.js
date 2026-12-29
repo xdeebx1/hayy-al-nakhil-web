@@ -293,7 +293,7 @@ export function buildHouse(mats, opt = {}) {
   } = opt;
   const rnd = mulberry((seed || 1) * 7919);
   const g = new THREE.Group();
-  const baseY = 0.15; // سطح الرصيف
+  const baseY = 0.0; // سطح الرصيف — القاعدة تبدأ من الأرض بلا فراغ
   const H = floors * floorH;
 
   // نسخة مواد خاصة بالبيت: صبغة وحشوة رطوبة وملمس مختلف عن الجيران

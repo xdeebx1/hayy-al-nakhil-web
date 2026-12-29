@@ -14,15 +14,15 @@ function mulberry32(a) {
 }
 
 const M = () => ({
-  plastic: new THREE.MeshStandardMaterial({ color: 0xd9d3c4, roughness: 0.72, metalness: 0.02 }),
+  plastic: new THREE.MeshStandardMaterial({ color: 0xc4bfb0, roughness: 0.8, metalness: 0.02 }),
   steel: new THREE.MeshStandardMaterial({ color: 0x8d8f8c, roughness: 0.45, metalness: 0.7 }),
   darkSteel: new THREE.MeshStandardMaterial({ color: 0x3c3f40, roughness: 0.55, metalness: 0.65 }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x8a6b46, roughness: 0.92, metalness: 0 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0x7a5f3f, roughness: 0.94, metalness: 0 }),
   woodDark: new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 0.95, metalness: 0 }),
   bag: new THREE.MeshStandardMaterial({ color: 0x1a1c1d, roughness: 0.85, metalness: 0.05 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x2f3a3c, roughness: 0.08, metalness: 0.3, envMapIntensity: 1.6 }),
   white: new THREE.MeshStandardMaterial({ color: 0xbdb8ac, roughness: 0.55, metalness: 0.1 }),
-  red: new THREE.MeshStandardMaterial({ color: 0x8a2f28, roughness: 0.6, metalness: 0.25 }),
+  red: new THREE.MeshStandardMaterial({ color: 0x7c352f, roughness: 0.65, metalness: 0.2 }),
   paper: new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.9, metalness: 0 }),
 });
 
@@ -43,26 +43,58 @@ export function createPropKit(kit, opts = {}) {
   const face = (g, side) => { g.rotation.y = -side * Math.PI / 2; return g; };
   const at = (side, z, inset) => kit.onWalk(side, z, inset);
 
-  // --- café: round table + two plastic chairs
-  function cafeSet(side, z, inset = 1.9) {
+  // --- café seating: three variants, same placement API.
+  // variant 0 = two chairs + round table, 1 = four chairs + table, 2 = bench + table.
+  function cafeSet(side, z, inset = 1.9, variant) {
     const g = new THREE.Group();
-    const p = at(side, z, inset);
-    g.position.copy(p);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.045, 14), m.plastic);
-    top.position.y = 0.72; top.castShadow = true; top.receiveShadow = true;
-    g.add(top);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.7, 8), m.steel);
-    leg.position.y = 0.36; g.add(leg);
-    for (const [dx, dz] of [[-0.62, 0], [0.62, 0]]) {
+    g.position.copy(at(side, z, inset));
+    const v = variant === undefined ? Math.floor(rnd() * 3) : variant % 3;
+    const table = (x = 0, zz = 0) => {
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.045, 14), m.plastic);
+      top.position.set(x, 0.72, zz); top.castShadow = true; top.receiveShadow = true;
+      g.add(top);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.7, 8), m.steel);
+      leg.position.set(x, 0.36, zz); g.add(leg);
+    };
+    const chair = (dx, dz, rot) => {
       const c = new THREE.Group();
-      c.position.set(dx, 0, dz * 0.4);
+      c.position.set(dx, 0, dz);
       c.add(box(0.4, 0.04, 0.4, m.plastic, 0, 0.44, 0));
       c.add(box(0.4, 0.42, 0.04, m.plastic, 0, 0.66, -0.18));
       for (const [lx, lz] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) {
         c.add(box(0.035, 0.44, 0.035, m.steel, lx, 0.22, lz));
       }
-      c.rotation.y = Math.PI / 2;
+      c.rotation.y = rot;
       g.add(c);
+    };
+    const bench = (dx, dz, rot) => {
+      const b = new THREE.Group();
+      b.position.set(dx, 0, dz);
+      for (const dz of [-0.13, 0, 0.13]) b.add(box(1.5, 0.05, 0.11, m.wood, 0, 0.44, dz));
+      for (const y of [0.58, 0.69, 0.80]) b.add(box(1.5, 0.085, 0.04, m.wood, 0, y, -0.19));
+      for (const lx of [-0.62, 0.62]) {
+        b.add(box(0.05, 0.44, 0.05, m.steel, lx, 0.22, -0.15));
+        b.add(box(0.05, 0.44, 0.05, m.steel, lx, 0.22, 0.15));
+      }
+      b.rotation.y = rot;
+      g.add(b);
+    };
+
+    if (v === 0) {
+      table(0, 0);
+      chair(-0.62, 0, Math.PI / 2);
+      chair(0.62, 0, -Math.PI / 2);
+    } else if (v === 1) {
+      table(0, 0);
+      chair(-0.62, 0, Math.PI / 2);
+      chair(0.62, 0, -Math.PI / 2);
+      chair(0, -0.62, 0);
+      chair(0, 0.62, Math.PI);
+    } else {
+      // bench against the wall side, table pulled out in front of it
+      bench(0, -0.72, 0);
+      table(0, 0.28);
+      chair(-0.62, 0.35, Math.PI / 2);
     }
     return face(g, side);
   }
@@ -198,11 +230,12 @@ export function createPropKit(kit, opts = {}) {
   function scatter({ z0 = -90, z1 = 90, seed = 7 } = {}) {
     const r = mulberry32(seed);
     const made = [];
+    let cafeN = 0;
     for (const side of [-1, 1]) {
       for (let z = z0; z < z1; z += 7 + r() * 6) {
         const roll = r();
         let g = null;
-        if (roll < 0.18) g = cafeSet(side, z, 1.7 + r() * 0.6);
+        if (roll < 0.18) { cafeN = (cafeN + 1) % 3; g = cafeSet(side, z, 1.7 + r() * 0.6, cafeN); }
         else if (roll < 0.34) g = crates(side, z, 1.2 + r() * 0.4);
         else if (roll < 0.44) g = produceStand(side, z, 1.5);
         else if (roll < 0.54) g = fridgeCabinet(side, z, 1.1);

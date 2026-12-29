@@ -85,8 +85,9 @@ export function createShopfrontStrip(kit, opts = {}) {
     const kind = pick(['plaster', 'plaster', 'concrete', 'stone', 'tiles']);
     const paint = new THREE.Color(pick(PAINTS));
     const facadeMat = facadeMats[kind](paint);
+    const trimCol = new THREE.Color(pick(PAINTS)).multiplyScalar(0.88).lerp(new THREE.Color('#6f6a63'), 0.45);
     const trimMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(pick(PAINTS)).multiplyScalar(0.9), roughness: 0.85, metalness: 0.05,
+      color: trimCol, roughness: 0.9, metalness: 0,
     });
 
     // plinth: face flush with the sidewalk edge, running back under the building line
@@ -205,37 +206,37 @@ export function createShopfrontStrip(kit, opts = {}) {
 
     // ---- awning: fabric (sagging) / straight metal canopy / none
     const awKind = rnd() < 0.5 ? 'fabric' : rnd() < 0.45 ? 'metal' : 'none';
-    const aw = Math.min(w - 0.7, w * (0.78 + rnd() * 0.16));
+    const aw = Math.min(w - 1.3, 2.85, w * (0.52 + rnd() * 0.22));
     const proj = Math.min(1.2, 1.0 + rnd() * 0.3);
     if (awKind === 'fabric') {
       const canvasMat = new THREE.MeshStandardMaterial({ map: T.canvas, color: new THREE.Color(pick(CANVAS)), roughness: 0.97, metalness: 0, side: THREE.DoubleSide });
       const fabric = new THREE.Mesh(sagGeometry(aw, proj, 0.09 + rnd() * 0.06), canvasMat);
-      fabric.position.set(faceX + dir * (proj / 2 + 0.08), 3.05 + rnd() * 0.25, cz);
+      fabric.position.set(faceX + dir * (proj / 2 + 0.08), 2.86 + rnd() * 0.5, cz);
       fabric.rotation.z = side * (0.16 + rnd() * 0.1);
       fabric.castShadow = true;
       unit.add(fabric);
       // leading valance so the front edge reads as cloth
       const val = new THREE.Mesh(new THREE.PlaneGeometry(aw, 0.15 + rnd() * 0.06), canvasMat);
       val.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-      val.position.set(faceX + dir * (proj + 0.07), 3.0 + rnd() * 0.2, cz);
+      val.position.set(faceX + dir * (proj + 0.07), fabric.position.y - 0.06, cz);
       unit.add(val);
       for (const dz of [-aw / 2 + 0.15, aw / 2 - 0.15]) {
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, proj, 6), metalMat);
         rod.rotation.z = Math.PI / 2;
-        rod.position.set(faceX + dir * (proj / 2 + 0.08), 2.94, cz + dz);
+        rod.position.set(faceX + dir * (proj / 2 + 0.08), fabric.position.y - 0.13, cz + dz);
         unit.add(rod);
       }
     } else if (awKind === 'metal') {
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(proj, 0.045, aw), metalMat);
-      canopy.position.set(faceX + dir * (proj / 2 + 0.06), 3.12 + rnd() * 0.2, cz);
+      canopy.position.set(faceX + dir * (proj / 2 + 0.06), 2.92 + rnd() * 0.42, cz);
       canopy.rotation.z = side * 0.06;
       canopy.castShadow = true;
       unit.add(canopy);
     }
 
     // ---- signboard: recessed frame, slight forward tilt, grime under it
-    const signW = Math.min(aw, 3.2);
-    const signY = (awKind === 'none' ? 3.35 : 3.62) + rnd() * 0.2;
+    const signW = Math.min(aw, 1.5 + rnd() * 1.6);
+    const signY = (awKind === 'none' ? 3.22 : 3.55) + rnd() * 0.58;
     const signMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(pick(['#cfc7b4', '#b9ae97', '#8f8a7c', '#d8d2c2'])),
       roughness: 0.82, metalness: 0, emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 0,

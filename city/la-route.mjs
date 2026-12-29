@@ -231,6 +231,13 @@ async function main() {
       scene, renderer, basePath: '../ground/textures',
       length: 160, roadWidth: SPAWN_W, walkWidth: 2.4, sidewalk: 'concrete',
     });
+    // كرت الشاشة البرمجي (SwiftShader) لا يحتمل خريطة ظل ٤٠٩٦: ننزّلها للقطة فقط
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+    const SOFTWARE_GL = /swiftshader|software|llvmpipe/i.test(gpuName);
+    if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(1024, 1024);
+    window.__gpu = gpuName.slice(0, 40) + (SOFTWARE_GL ? ' (soft)' : '');
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م

@@ -441,8 +441,8 @@ async function main() {
     window.__walkTris = walkPos.length / 9;
     window.__detailedEdges = detailedEdges;
     window.__measuredW = measuredW;
-    rg.computeBoundingBox();
-    const RB = rg.boundingBox;
+    roadMesh.geometry.computeBoundingBox();
+    const RB = roadMesh.geometry.boundingBox;
     window.__roadBox = RB ? [RB.min.x, RB.min.y, RB.min.z, RB.max.x, RB.max.y, RB.max.z].map((v) => Math.round(v)).join(',') : 'none';
     let __nan = 0;
     for (let i = 0; i < roadPos.length; i++) if (!Number.isFinite(roadPos[i])) __nan++;

@@ -219,6 +219,7 @@ async function init() {
       scene.add(holder);
       app.vehicles.push(holder);
       app.vehiclesReady = true;
+      renderer.shadowMap.needsUpdate = true;
     }, undefined, (e) => console.error('VEHICLE FAIL', name, e.message));
   } };
   setTimeout(loadVehicles, 2000);
@@ -473,6 +474,7 @@ async function init() {
 
   app.views = Object.keys(views);
   app.kit = kit;
+  app.renderer = renderer;
   app.ready = true;
   if (window.__bootSet) window.__bootSet(1, 'جاهز');
   setTimeout(() => { if (window.__bootDone) window.__bootDone(); }, 250);
@@ -482,6 +484,12 @@ async function init() {
     return Number.isFinite(v) ? Math.max(0, Math.min(24, v)) : 18.6;
   })();
   kit.setTimeOfDay(HOUR);
+  if (isTouch) {
+    const sh = kit.sun.shadow;
+    if (sh.map) { sh.map.dispose(); sh.map = null; }
+    sh.mapSize.set(1024, 1024);
+  }
+  renderer.shadowMap.needsUpdate = true;
   app.hour = HOUR;
   app.render('street');
   window.addEventListener('resize', () => {

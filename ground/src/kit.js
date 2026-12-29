@@ -465,6 +465,7 @@ export function createGroundKit(opts = {}) {
 
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;   // بنطلب التحديث بإيدينا، مش كل فريم
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.fog = new THREE.FogExp2(0xcfd8e0, 0.0034);
 
@@ -516,6 +517,7 @@ export function createGroundKit(opts = {}) {
   }
 
   function setTimeOfDay(h) {
+    if (typeof renderer !== 'undefined' && renderer && renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     blendKeys(((h % 24) + 24) % 24);
     state.lamps = lampCurve(state.hour);
     const u = sky.uniforms;
@@ -555,11 +557,20 @@ export function createGroundKit(opts = {}) {
   }
 
   const clockStart = performance.now();
+  // الظل بيتحرك مع الكاميرا، فكان لازم خريطة الظل تترسم كل فريم. بنحرّكه كل ٢.٥ متر بس،
+  // وبين الحركتين الخريطة بتفضل زي ما هي — أرخص بحساب كبير على الموبايل.
+  let lastSunX = 1e9, lastSunZ = 1e9;
   function update(dt, camera) {
     if (camera) {
-      sun.position.copy(camera.position).addScaledVector(state.sunDir, 150);
-      sun.target.position.set(camera.position.x, 0, camera.position.z);
-      sun.target.updateMatrixWorld();
+      const dx = camera.position.x - lastSunX, dz = camera.position.z - lastSunZ;
+      if (dx * dx + dz * dz > 6.25) {
+        lastSunX = camera.position.x;
+        lastSunZ = camera.position.z;
+        sun.position.copy(camera.position).addScaledVector(state.sunDir, 150);
+        sun.target.position.set(camera.position.x, 0, camera.position.z);
+        sun.target.updateMatrixWorld();
+        renderer.shadowMap.needsUpdate = true;
+      }
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
     }
     // faint lamp flicker so the pools are not perfectly flat

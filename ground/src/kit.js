@@ -358,7 +358,28 @@ export function createGroundKit(opts = {}) {
   const CELL = 0.42, GAP = 0.012, STEP = CELL + GAP;
   const cols = Math.floor(effWalk / STEP);
   const rows = Math.floor(length / STEP);
+  // Patch 21: the pavement is the same 20 x 10 cm interlocking cement paver module the network sweeps,
+  // one texture at a 2.4 m tile, instead of 42 cm stone slabs. Two variants by side, so the two sides of
+  // one street already read as different paving, and the network can go further per district.
   const paverGeo = new THREE.BoxGeometry(CELL, 0.032, CELL);
+  const paverModMat = new THREE.MeshStandardMaterial({
+    map: T.paverInterlock, color: 0xb4aea3, roughness: 0.95, metalness: 0, envMapIntensity: 0.3,
+  });
+  const paverModMatB = paverModMat.clone();
+  paverModMatB.map = T.paverHerring.clone();
+  paverModMatB.map.needsUpdate = true;
+  for (const s of [-1, 1]) {
+    const wdt = walkOuter - halfW - kerbW - 0.02;
+    const g = new THREE.PlaneGeometry(wdt, length);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (wdt / 2.4), uv.getY(i) * (length / 2.4));
+    const walk = new THREE.Mesh(g, s > 0 ? paverModMat : paverModMatB);
+    walk.rotation.x = -Math.PI / 2;
+    walk.position.set(s * (halfW + kerbW + wdt / 2), 0.158, 0);
+    walk.receiveShadow = true;
+    walk.name = 'pavement' + (s > 0 ? 'E' : 'W');
+    group.add(walk);
+  }
   const paverColors = ['#cfc8ba', '#c3bcae', '#d6cfbf', '#b8b1a4', '#c9c2b2', '#aea79b',
     '#b6a794', '#c8b79c', '#9d968b', '#d2c6b0', '#a9a091'];
   const dummy = new THREE.Object3D();
@@ -394,6 +415,7 @@ export function createGroundKit(opts = {}) {
     inst.instanceMatrix.needsUpdate = true;
     if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     inst.name = 'pavers' + (s > 0 ? 'E' : 'W');
+    inst.visible = false;              // superseded by the interlocking paver module above
     group.add(inst);
   }
 

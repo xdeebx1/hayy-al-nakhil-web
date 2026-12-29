@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGroundKit, TIME_PRESETS } from '../../ground/src/kit.js';
 import { PALETTE, makeMaterials, mashrabiyaTexture, shutterTexture, signTexture } from './materials.js';
 import { buildHouse, box, mulberry } from './buildings.js';
-import { makeBillboardPalm, makeLampPost, makeCrates, makeBench, makeChair, makeCables, frondTexture, trunkTexture } from './props.js';
+import { makeDatePalm, makeLampPost, makeCrates, makeBench, makeChair, makeCables, frondTexture, trunkTexture } from './props.js';
 import { createCarMesh } from './car.js';
 
 const app = {};
@@ -114,7 +114,7 @@ async function init() {
   for (const side of [-1, 1]) {
     for (const z of kit.along(-34, 26, 7.5)) {
       if (pitSet.has(Math.round(z * 2) / 2)) continue;
-      const p = makeBillboardPalm(palmTex[pi % 3], { h: 7.2 + (pi % 4) * 0.6, seed: pi + 1 });
+      const p = makeDatePalm({ h: 7.6 + (pi % 4) * 0.8, seed: pi + 1 });
       // onWalk يشتغل في إحداثيات الكيت، وworld مدوّرة، فبنحط النخيل جوه world
       const v = kit.onWalk(side, z, 1.1);
       p.position.set(v.z, WALK_H, v.x * -1);
@@ -192,6 +192,16 @@ async function init() {
       p.getWorldPosition(wp);
       p.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - Math.PI / 2;
     }
+    kit.update(1 / 60, camera);
+    renderer.render(scene, camera);
+  };
+  app.palmTest = () => {
+    world.visible = false;
+    const p = makeDatePalm({ h: 9, seed: 4 });
+    scene.add(p);
+    camera.fov = 40; camera.updateProjectionMatrix();
+    camera.position.set(6.5, 4.2, 7.5);
+    camera.lookAt(new THREE.Vector3(0, 6.2, 0));
     kit.update(1 / 60, camera);
     renderer.render(scene, camera);
   };

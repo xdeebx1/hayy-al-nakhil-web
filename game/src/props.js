@@ -537,3 +537,85 @@ export function makeBillboardPalm(tex, { h = 9.0, seed = 1 } = {}) {
 }
 
 
+
+// نخلة بلح حقيقية: جذع بحلقات + تاج من ١٦ سعفة مقوّسة تنزل أطرافها
+export function makeDatePalm({ h = 8.5, seed = 1, fronds = 17 } = {}) {
+  const r = rnd(seed * 7919 + 13);
+  const g = new THREE.Group();
+
+  // ---- الجذع: حلقات متراكبة مع ميل خفيف ----
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a6a52, roughness: 0.95, metalness: 0.0 });
+  const rings = 16;
+  const lean = (r() - 0.5) * 0.14;
+  for (let i = 0; i < rings; i++) {
+    const t0 = i / rings, t1 = (i + 1) / rings;
+    const y0 = h * 0.82 * t0, y1 = h * 0.82 * t1;
+    const rad0 = 0.30 - 0.13 * t0, rad1 = 0.30 - 0.13 * t1;
+    const seg = new THREE.Mesh(
+      new THREE.CylinderGeometry(rad1 * 1.10, rad0, (y1 - y0) * 0.94, 9, 1, true),
+      trunkMat
+    );
+    seg.position.set(lean * y0 * y0 * 0.5, (y0 + y1) / 2, 0);
+    seg.castShadow = true; seg.receiveShadow = true;
+    g.add(seg);
+  }
+
+  // ---- التاج ----
+  const crownY = h * 0.82;
+  const greenDark = new THREE.Color(0x2f4a22);
+  const greenLit = new THREE.Color(0x6d8c3c);
+  const frondMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide,
+  });
+
+  for (let f = 0; f < fronds; f++) {
+    const az = (f / fronds) * Math.PI * 2 + r() * 0.16;
+    const up = 0.62 + r() * 0.55;                 // ارتفاع بداية السعفة
+    const len = 2.5 + r() * 1.1;
+    const droop = 1.15 + r() * 0.6;
+    const segs = 22;
+    const pos = [], col = [], idx = [];
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs;
+      // منحنى: يصعد ثم ينزل، مثل قوس النخلة
+      const ang = up - droop * t * t;
+      const rad = len * t;
+      const cx = Math.cos(az) * rad;
+      const cz = Math.sin(az) * rad;
+      const cy = crownY + Math.sin(ang) * len * 0.55 * t + 0.35 * Math.sin(Math.PI * t);
+      // عرض الورقة: أعرض في النص، وتسنين على الحرف
+      const wBase = (0.30 + 0.18 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * (1 - t * 0.85);
+      const tooth = (s % 2 === 0) ? 1.0 : 0.42;
+      const w = Math.max(0.015, wBase * tooth);
+      const px = -Math.sin(az) * w, pz = Math.cos(az) * w;
+      const c = greenDark.clone().lerp(greenLit, 0.25 + 0.6 * t);
+      pos.push(cx - px, cy, cz - pz, cx + px, cy, cz + pz);
+      col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      if (s < segs) {
+        const a = s * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, frondMat);
+    m.castShadow = true;
+    g.add(m);
+  }
+
+  // ---- عناقيد التمر ----
+  for (let k = 0; k < 3; k++) {
+    const az = r() * Math.PI * 2;
+    const cl = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xa8641f, roughness: 0.8 }));
+    cl.position.set(Math.cos(az) * 0.42, crownY - 0.35 - r() * 0.3, Math.sin(az) * 0.42);
+    cl.castShadow = true;
+    g.add(cl);
+  }
+
+  g.userData.datePalm = true;
+  return g;
+}

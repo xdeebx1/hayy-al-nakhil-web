@@ -21,8 +21,9 @@ try {
   app.mount(root);
   if (Number.isFinite(hour) && app.setHour) app.setHour(hour);
   if (view && app.setView) {
-    const ok = app.setView(view);
-    if (!ok && note) { note.style.display = 'block'; note.textContent = 'المنظر "' + view + '" مش موجود. المتاح: ' + Object.keys(app.views || {}).join(' · '); }
+    const known = !!(app.views && Object.keys(app.views).indexOf(view) >= 0);
+    app.setView(view);
+    if (!known && note) { note.style.display = 'block'; note.textContent = 'المنظر "' + view + '" مش موجود. المتاح: ' + Object.keys(app.views || {}).join(' · '); }
   }
   addEventListener('resize', () => app.resize(innerWidth, innerHeight));
   addEventListener('pagehide', () => app.dispose && app.dispose());

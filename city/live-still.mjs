@@ -16,7 +16,7 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.
 await page.goto(URL_, { waitUntil: 'domcontentloaded', timeout: 90000 });
 try { await page.waitForFunction('window.__app && window.__app.ready === true', { timeout: 90000 }); }
 catch (e) { console.log('NOT READY'); }
-await sleep(6000);
+await sleep(2500);
 const info = await page.evaluate(() => {
   const a = window.__app;
   const st = document.getElementById('stats');

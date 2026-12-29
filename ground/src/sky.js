@@ -42,8 +42,8 @@ void main() {
   vec2 cuv = vec2(atan(dir.z, dir.x) / 6.2831853 + 0.5, asin(clamp(h, -1.0, 1.0)) / 3.14159265 + 0.5);
   vec3 cl = texture2D(uCloudMap, cuv).rgb;
   float clum = dot(cl, vec3(0.299, 0.587, 0.114));
-  float cmask = smoothstep(0.42, 0.85, clum) * smoothstep(-0.02, 0.28, h) * uCloud;
-  sky = mix(sky, mix(uHaze, uSunColor, 0.55) * (0.85 + 0.35 * clum), clamp(cmask, 0.0, 0.5));
+  float cmask = smoothstep(0.34, 0.74, clum) * smoothstep(-0.02, 0.22, h) * uCloud;
+  sky = mix(sky, mix(uHaze, uSunColor, 0.55) * (0.85 + 0.35 * clum), clamp(cmask, 0.0, 0.72));
 
   // sun disk + forward glow
   float d = max(dot(dir, normalize(uSunDir)), 0.0);

@@ -41,7 +41,7 @@ export function createStreetNetwork(kit, opts = {}) {
     map: netTex(T.asphalt.map), color: 0xffffff, roughness: 0.96, metalness: 0, envMapIntensity: 0.45,
   });
   const kerbMat = new THREE.MeshStandardMaterial({
-    map: netTex(T.concrete.map), color: 0xd8d3c9, roughness: 0.86, metalness: 0,
+    map: netTex(T.concrete.map), color: 0xb3aca0, roughness: 0.86, metalness: 0,
     envMapIntensity: 0.5, side: THREE.DoubleSide,
   });
   // Pavement: 20 x 10 cm interlocking cement pavers, not big stone slabs. Two variants so one

@@ -7,8 +7,6 @@ import * as THREE from 'three';
 //   const palms = createPalmRow(kit, { seed: 4, spacing: 11 });
 //   palm.userData.setLOD(camera.position.distanceTo(palm.position));
 
-const MATCACHE = new Map();
-
 export function loadPalmTextures(basePath = 'textures/') {
   const loader = new THREE.TextureLoader();
   const load = (f, srgb = true) => {
@@ -126,38 +124,49 @@ export function createPalm(opts = {}) {
     lean,
     variant = 0,             // 0 = dense, upright crown; 1 = fewer, longer fronds, leaning
   } = opts;
-  const V = variant === 1
+  // variant 2 is the Los Angeles street palm (Washingtonia): a tall bare column with a small crown
+  // and a thatch skirt of dead fronds, which is the silhouette that reads as LA at a glance
+  const V = variant === 2
+    ? { fronds: 15, dead: 8, len: 2.15, wid: 1.05, spread: 0.62, trunkTop: 0.25, trunkBase: 0.30, leanDef: 0.015, far: 5 }
+    : variant === 1
     ? { fronds: 15, dead: 5, len: 4.2, wid: 1.18, spread: 1.05, trunkTop: 0.175, trunkBase: 0.30, leanDef: 0.10, far: 5 }
     : { fronds: 18, dead: 4, len: 3.2, wid: 1.35, spread: 1.00, trunkTop: 0.19, trunkBase: 0.33, leanDef: 0.035, far: 7 };
   const leanAmt = lean === undefined ? V.leanDef : lean;
   const rnd = mulberry32(seed);
   const root = new THREE.Group();
-  root.name = 'date-palm';
+  root.name = variant === 2 ? 'fan-palm' : 'date-palm';
 
   const frondMap = textures ? textures.frond : null;
   const trunkMap = textures ? textures.trunk : null;
-  const ck = (frondMap ? frondMap.uuid : 'f') + '|' + (trunkMap ? trunkMap.uuid : 't');
-  let MS = MATCACHE.get(ck);
-  if (!MS) {
-    MS = {
-      green: new THREE.MeshStandardMaterial({ map: frondMap, color: 0xffffff, roughness: 0.86, metalness: 0, alphaTest: 0.42, side: THREE.DoubleSide, transparent: false }),
-      dry: new THREE.MeshStandardMaterial({ map: frondMap, color: 0x9a8158, roughness: 0.95, metalness: 0, alphaTest: 0.42, side: THREE.DoubleSide, transparent: false }),
-      bootMat: new THREE.MeshStandardMaterial({ color: 0x322a20, roughness: 1.0, metalness: 0 }),
-      trunkMat: new THREE.MeshStandardMaterial({ map: trunkMap, color: 0x9d8a70, roughness: 0.95, metalness: 0 }),
-    };
-    MATCACHE.set(ck, MS);
-  }
-  const { green, dry, bootMat, trunkMat } = MS;
+  const green = new THREE.MeshStandardMaterial({
+    map: frondMap, color: 0xffffff, roughness: 0.86, metalness: 0,
+    alphaTest: 0.42, side: THREE.DoubleSide, transparent: false,
+  });
+  const dry = new THREE.MeshStandardMaterial({
+    map: frondMap, color: 0x9a8158, roughness: 0.95, metalness: 0,
+    alphaTest: 0.42, side: THREE.DoubleSide, transparent: false,
+  });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x322a20, roughness: 1.0, metalness: 0 });
+  const trunkMat = new THREE.MeshStandardMaterial({
+    map: trunkMap, color: variant === 2 ? 0xb6ad9c : 0x9d8a70, roughness: 0.95, metalness: 0,
+  });
 
   const near = new THREE.Group();
   const far = new THREE.Group();
   root.add(near, far);
 
-  const trunkGeo = new THREE.CylinderGeometry(V.trunkTop, V.trunkBase, height, 10, 1);
+  const trunkGeo = new THREE.CylinderGeometry(V.trunkTop, V.trunkBase, height, variant === 2 ? 14 : 10, variant === 2 ? 6 : 1);
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = height / 2;
   trunk.castShadow = true; trunk.receiveShadow = true;
   near.add(trunk);
+
+  // root flare: the trunk widens into the ground, which is most of what makes a palm column read as
+  // planted rather than as a pole stuck in the pavement
+  const flare = new THREE.Mesh(new THREE.CylinderGeometry(V.trunkBase * 1.02, V.trunkBase * 1.42, height * 0.05, 12, 1), trunkMat);
+  flare.position.y = height * 0.025;
+  flare.castShadow = true; flare.receiveShadow = true;
+  near.add(flare);
 
   // crown boot: the skirt of old frond bases right under the crown
   const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.185, 0.34, 8, 1), bootMat);
@@ -200,8 +209,31 @@ export function createPalm(opts = {}) {
 }
 
 // Place palms along a pavement with the kit's own API.
+// A palm in a continuous slab reads as pasted on. Real ones sit in a cut-out: a square of soil with a
+// concrete ring round it, which is the detail that plants the tree in the ground.
+function treeWell(size = 1.25, ring = 0.13) {
+  const g = new THREE.Group();
+  g.name = 'tree-well';
+  const soil = new THREE.MeshStandardMaterial({ color: 0x4a3d2e, roughness: 1.0, metalness: 0 });
+  const kerb = new THREE.MeshStandardMaterial({ color: 0x9a9386, roughness: 0.95, metalness: 0 });
+  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(size, size), soil);
+  dirt.rotation.x = -Math.PI / 2;
+  dirt.position.y = -0.055;
+  dirt.receiveShadow = true;
+  g.add(dirt);
+  const half = size / 2 + ring / 2;
+  for (let i = 0; i < 4; i++) {
+    const horiz = i < 2;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(horiz ? size + ring * 2 : ring, 0.075, horiz ? ring : size + ring * 2), kerb);
+    b.position.set(horiz ? 0 : (i === 2 ? -half : half), 0.0, horiz ? (i === 0 ? -half : half) : 0);
+    b.receiveShadow = true;
+    g.add(b);
+  }
+  return g;
+}
+
 export function createPalmRow(kit, opts = {}) {
-  const { side = 1, z0 = -100, z1 = 100, spacing = 11, inset = 1.45, seed = 4, textures, variants = [0, 1] } = opts;
+  const { side = 1, z0 = -100, z1 = 100, spacing = 11, inset = 1.45, seed = 4, textures, variants = [0, 1], wells = true } = opts;
   const rnd = mulberry32(seed);
   const group = new THREE.Group();
   group.name = 'palm-row';
@@ -209,10 +241,16 @@ export function createPalmRow(kit, opts = {}) {
   for (let z = z0 + spacing * 0.5; z < z1; z += spacing) {
     const p = kit.onWalk(side, z, inset);
     const variant = variants[n++ % variants.length];
-    const h = variant === 1 ? 7.4 + rnd() * 1.6 : 5.6 + rnd() * 2.2;
+    const h = variant === 2 ? 13.5 + rnd() * 6.0
+      : variant === 1 ? 7.4 + rnd() * 1.6 : 5.6 + rnd() * 2.2;
     const palm = createPalm({ textures, seed: (rnd() * 1e6) | 0, height: h, variant });
     palm.position.copy(p);
     group.add(palm);
+    if (wells) {
+      const w = treeWell();
+      w.position.set(p.x, p.y + 0.06, p.z);
+      group.add(w);
+    }
   }
   return group;
 }

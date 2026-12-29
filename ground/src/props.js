@@ -13,12 +13,19 @@ function mulberry32(a) {
   };
 }
 
-const M = () => ({
+// 'la' swaps the timber street-furniture palette for powder-coated steel and aluminium: on an American
+// boulevard a timber café bench against a shopfront reads as a Cairo terrace, and worse, as a painted
+// plank bolted to the wall.
+const M = (style = 'cairo') => ({
+  wood: style === 'la'
+    ? new THREE.MeshStandardMaterial({ color: 0x9ba1a0, roughness: 0.52, metalness: 0.42 })
+    : new THREE.MeshStandardMaterial({ color: 0x7a5f3f, roughness: 0.94, metalness: 0 }),
+  woodDark: style === 'la'
+    ? new THREE.MeshStandardMaterial({ color: 0x6d7373, roughness: 0.5, metalness: 0.5 })
+    : new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 0.95, metalness: 0 }),
   plastic: new THREE.MeshStandardMaterial({ color: 0xa7a298, roughness: 0.95, metalness: 0.0 }),
   steel: new THREE.MeshStandardMaterial({ color: 0x777974, roughness: 0.55, metalness: 0.5 }),
   darkSteel: new THREE.MeshStandardMaterial({ color: 0x3c3f40, roughness: 0.55, metalness: 0.65 }),
-  wood: new THREE.MeshStandardMaterial({ color: 0x7a5f3f, roughness: 0.94, metalness: 0 }),
-  woodDark: new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 0.95, metalness: 0 }),
   // bin bags: black polythene with a sheen. At 0x1a1c1d they read as a hole in the pavement at night.
   bag: new THREE.MeshStandardMaterial({ color: 0x4a4e50, roughness: 0.62, metalness: 0.08 }),
   glass: new THREE.MeshStandardMaterial({ color: 0x2f3a3c, roughness: 0.08, metalness: 0.3, envMapIntensity: 1.6 }),
@@ -43,7 +50,7 @@ export function createPropKit(kit, opts = {}) {
   const rnd = mulberry32(opts.seed || 5);
   const group = new THREE.Group();
   group.name = 'street-props';
-  const m = M();
+  const m = M(opts.style || 'cairo');
 
   const face = (g, side) => { g.rotation.y = -side * Math.PI / 2; return g; };
   const at = (side, z, inset) => kit.onWalk(side, z, inset);

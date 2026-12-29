@@ -19,9 +19,9 @@ function mulberry32(a) {
 const KEYS = [
   { h: 0,    sunEl: 42, sunAz: 210, sun: '#93a9d6', power: 0.22, zenith: '#04070e', horizon: '#0c1524', haze: '#152238', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0a101c', fogD: 0.0072, hemiSky: '#18223a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.30, lamps: 1 },
   { h: 5.2,  sunEl: 2,  sunAz: 95,  sun: '#ff8a4c', power: 0.55, zenith: '#1b2a4d', horizon: '#7d5f5a', haze: '#c08a68', hazeAmount: 0.80, cloud: 0.35, night: 0.55, fog: '#6b5a52', fogD: 0.0085, hemiSky: '#3d4a63', hemiGround: '#241d18', hemi: 0.35, exposure: 1.25, lamps: 0.55 },
-  { h: 7.0,  sunEl: 16, sunAz: 102, sun: '#ffd2a1', power: 1.55, zenith: '#3d6aa8', horizon: '#e0cdb8', haze: '#e8d8c4', hazeAmount: 0.75, cloud: 0.30, night: 0.0, fog: '#cbbfae', fogD: 0.0060, hemiSky: '#8fa6c4', hemiGround: '#6a5a46', hemi: 0.55, exposure: 1.05, lamps: 0.0 },
-  { h: 12.0, sunEl: 76, sunAz: 180, sun: '#fff6e6', power: 3.15, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#e3e8ea', hazeAmount: 0.85, cloud: 0.28, night: 0.0, fog: '#cfd8e0', fogD: 0.0034, hemiSky: '#a8c2e6', hemiGround: '#8a7a60', hemi: 0.60, exposure: 0.92, lamps: 0.0 },
-  { h: 16.0, sunEl: 30, sunAz: 246, sun: '#ffe3bc', power: 2.35, zenith: '#3a70bb', horizon: '#d9d3c6', haze: '#e6dccb', hazeAmount: 0.80, cloud: 0.32, night: 0.0, fog: '#cfc7b8', fogD: 0.0042, hemiSky: '#9db4d2', hemiGround: '#7d6a4e', hemi: 0.55, exposure: 0.98, lamps: 0.0 },
+  { h: 7.0,  sunEl: 16, sunAz: 102, sun: '#ffd2a1', power: 1.55, zenith: '#3d6aa8', horizon: '#e0cdb8', haze: '#e8d8c4', hazeAmount: 0.75, cloud: 0.30, night: 0.0, fog: '#cbbfae', fogD: 0.0060, hemiSky: '#bfbbb0', hemiGround: '#7d7361', hemi: 0.55, exposure: 1.05, lamps: 0.0 },
+  { h: 12.0, sunEl: 34, sunAz: 236, sun: '#fff2dc', power: 3.35, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#e6e3dc', hazeAmount: 1.0, cloud: 0.95, night: 0.0, fog: '#d8d7d2', fogD: 0.0062, hemiSky: '#cbc7bd', hemiGround: '#928778', hemi: 0.60, exposure: 0.96, lamps: 0.0 },
+  { h: 16.0, sunEl: 19, sunAz: 236, sun: '#ffdfb4', power: 2.25, zenith: '#3a70bb', horizon: '#d9d3c6', haze: '#e9dfcd', hazeAmount: 0.92, cloud: 0.40, night: 0.0, fog: '#d6cebd', fogD: 0.0058, hemiSky: '#c8c5bb', hemiGround: '#8c8270', hemi: 0.55, exposure: 0.98, lamps: 0.0 },
   { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#1d3252', horizon: '#b89490', haze: '#9e9a9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
   { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#0f1b2c', horizon: '#4c525f', haze: '#555a63', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
   { h: 21.0, sunEl: 30, sunAz: 290, sun: '#8fa6d2', power: 0.20, zenith: '#050a14', horizon: '#0e1728', haze: '#182740', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0b1220', fogD: 0.0072, hemiSky: '#19233a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.32, lamps: 1 },
@@ -41,7 +41,8 @@ export function createGroundKit(opts = {}) {
     basePath,
     length = 220,
     roadWidth = 12,
-    walkWidth = 4,
+    walkWidth = 5.4,
+    sidewalk = 'concrete',        // 'concrete' = LA slabs, 'pavers' = the Cairo interlocking module
     seed = 20261229,
   } = opts;
   if (!scene || !renderer) throw new Error('createGroundKit needs { scene, renderer }');
@@ -63,7 +64,7 @@ export function createGroundKit(opts = {}) {
   // ---------------------------------------------------------------- materials
   const roadMat = new THREE.MeshStandardMaterial({
     map: T.asphalt.map, normalMap: T.asphalt.normalMap, roughnessMap: T.asphalt.roughnessMap,
-    roughness: 1.0, metalness: 0.0, color: 0xffffff, envMapIntensity: 0.45,
+    roughness: 1.0, metalness: 0.0, color: 0xffffff, envMapIntensity: 0.16,
   });
   roadMat.normalScale.set(0.32, 0.32);
   T.asphalt.map.repeat.set(roadWidth / 4.5, length / 4.5);
@@ -72,7 +73,7 @@ export function createGroundKit(opts = {}) {
 
   const kerbMat = new THREE.MeshStandardMaterial({
     map: T.concrete.map, normalMap: T.concrete.normalMap, roughness: 0.86, metalness: 0.0,
-    color: 0xd8d3c9, envMapIntensity: 0.5, side: THREE.DoubleSide,
+    color: 0xb3aca0, envMapIntensity: 0.5, side: THREE.DoubleSide,
   });
   T.concrete.map.repeat.set(1.5, 1);
   T.concrete.normalMap.repeat.copy(T.concrete.map.repeat);
@@ -194,6 +195,82 @@ export function createGroundKit(opts = {}) {
   for (const [x, l, z] of [[-1.35, 26, 44], [1.75, 19, -37], [-2.6, 14, 6]]) {
     decal(seamMat, 0.05, l, x, z, 0.0075);
   }
+  // ---- wear on the running surface: the wheel paths, the gutter stain and the oil that drips in the
+  // parking lane. A road with a history is never one value, and these three are the cheapest way to
+  // say so: each is one soft gradient strip, and they cost three draw calls for the whole length.
+  const bandTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 4;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 64, 0);
+    grd.addColorStop(0, 'rgba(38,38,36,0)');
+    grd.addColorStop(0.28, 'rgba(38,38,36,0.30)');
+    grd.addColorStop(0.5, 'rgba(34,34,32,0.46)');
+    grd.addColorStop(0.72, 'rgba(38,38,36,0.30)');
+    grd.addColorStop(1, 'rgba(38,38,36,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 4);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const bandMat = new THREE.MeshStandardMaterial({ map: bandTex, transparent: true, depthWrite: false, roughness: 0.9, metalness: 0 });
+  // two wheel paths per lane: a lane is 3.4 m and its tracks sit about 0.85 m either side of centre
+  for (const lane of [-8.0, -4.6, 4.6, 8.0]) {
+    for (const off of [-0.85, 0.85]) decal(bandMat, 0.85, length, lane + off, 0, 0.0044);
+  }
+
+  const gutterTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 4;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 64, 0);
+    grd.addColorStop(0, 'rgba(30,30,28,0.55)');       // hard against the kerb, where the water sits
+    grd.addColorStop(0.35, 'rgba(34,34,32,0.30)');
+    grd.addColorStop(1, 'rgba(36,36,34,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 4);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const gutterStainMat = new THREE.MeshStandardMaterial({ map: gutterTex, transparent: true, depthWrite: false, roughness: 0.88, metalness: 0 });
+  for (const s3 of [-1, 1]) {
+    const m = decal(gutterStainMat, 0.9, length, s3 * (halfW - 0.45), 0, 0.0042);
+    if (s3 > 0) m.rotation.z = Math.PI;               // the gradient must face the kerb on both sides
+  }
+
+  // oil drips in the parking lane: small, soft, never a black spot
+  const oilTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grd.addColorStop(0, 'rgba(26,26,24,0.55)');
+    grd.addColorStop(0.6, 'rgba(30,30,28,0.24)');
+    grd.addColorStop(1, 'rgba(30,30,28,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const oilMat = new THREE.MeshStandardMaterial({ map: oilTex, transparent: true, depthWrite: false, roughness: 0.55, metalness: 0.05 });
+  const oilGeo = new THREE.PlaneGeometry(1, 1);
+  oilGeo.rotateX(-Math.PI / 2);
+  const NOIL = 26;
+  const oilInst = new THREE.InstancedMesh(oilGeo, oilMat, NOIL);
+  const od = new THREE.Object3D();
+  for (let i = 0; i < NOIL; i++) {
+    const parkX = (rnd() < 0.5 ? -1 : 1) * (halfW - 1.3 - rnd() * 1.2);
+    od.position.set(parkX + (rnd() - 0.5) * 0.8, 0.0046, (rnd() - 0.5) * (length - 12));
+    od.rotation.set(0, rnd() * Math.PI, 0);
+    const sc = 0.35 + rnd() * 0.9;
+    od.scale.set(sc, 1, sc * (0.7 + rnd() * 0.8));
+    od.updateMatrix();
+    oilInst.setMatrixAt(i, od.matrix);
+  }
+  oilInst.instanceMatrix.needsUpdate = true;
+  oilInst.name = 'oil-drips';
+  decals.add(oilInst);
+
   decal(trenchMat, roadWidth - 0.6, 1.5, 0, 12, 0.007, 0);
   decal(trenchMat, 1.3, 34, -2.4, -58, 0.007, Math.PI / 2);
 
@@ -366,19 +443,44 @@ export function createGroundKit(opts = {}) {
     map: T.paverInterlock, color: 0xb4aea3, roughness: 0.95, metalness: 0, envMapIntensity: 0.3,
   });
   const paverModMatB = paverModMat.clone();
+  paverModMatB.color.set(0xffffff);      // the herringbone texture carries 0xc9a882 itself
   paverModMatB.map = T.paverHerring.clone();
   paverModMatB.map.needsUpdate = true;
+  // Patch 23: the default sidewalk is Los Angeles, not Cairo. 1.35 m poured concrete slabs with a
+  // scored joint, one texture tile per 2 x 2 slabs, and a darker 0.45 m band along the kerb. The paver
+  // module stays behind `sidewalk: 'pavers'` for districts that want it.
+  const walkSlabMat = new THREE.MeshStandardMaterial({
+    map: T.sidewalkConcrete, color: 0xd2ccbe, roughness: 0.94, metalness: 0, envMapIntensity: 0.10,
+  });
+  const slabBandMat = new THREE.MeshStandardMaterial({
+    map: T.sidewalkConcrete, color: 0xa6a5a1, roughness: 0.95, metalness: 0, envMapIntensity: 0.18,
+  });
+  // LA walks are laid in panels of about 1.4 m, not the 2.7 m tile the Cairo module used: a panel
+  // that reads two metres wide makes the whole street feel like a model
+  const BAND = 0.50, TILE = sidewalk === 'pavers' ? 2.4 : 2.8;
   for (const s of [-1, 1]) {
     const wdt = walkOuter - halfW - kerbW - 0.02;
     const g = new THREE.PlaneGeometry(wdt, length);
     const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (wdt / 2.4), uv.getY(i) * (length / 2.4));
-    const walk = new THREE.Mesh(g, s > 0 ? paverModMat : paverModMatB);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (wdt / TILE), uv.getY(i) * (length / TILE));
+    const walk = new THREE.Mesh(g, sidewalk === 'pavers' ? (s > 0 ? paverModMat : paverModMatB) : walkSlabMat);
     walk.rotation.x = -Math.PI / 2;
     walk.position.set(s * (halfW + kerbW + wdt / 2), 0.158, 0);
     walk.receiveShadow = true;
     walk.name = 'pavement' + (s > 0 ? 'E' : 'W');
     group.add(walk);
+    if (sidewalk !== 'pavers') {
+      // the darker band the city pours against the kerb, with its own scoring
+      const bg = new THREE.PlaneGeometry(BAND, length);
+      const buv = bg.attributes.uv;
+      for (let i = 0; i < buv.count; i++) buv.setXY(i, buv.getX(i) * (BAND / 0.45), buv.getY(i) * (length / 1.35));
+      const band = new THREE.Mesh(bg, slabBandMat);
+      band.rotation.x = -Math.PI / 2;
+      band.position.set(s * (halfW + kerbW + BAND / 2), 0.1585, 0);
+      band.receiveShadow = true;
+      band.name = 'kerb-band' + (s > 0 ? 'E' : 'W');
+      group.add(band);
+    }
   }
   const paverColors = ['#cfc8ba', '#c3bcae', '#d6cfbf', '#b8b1a4', '#c9c2b2', '#aea79b',
     '#b6a794', '#c8b79c', '#9d968b', '#d2c6b0', '#a9a091'];
@@ -595,6 +697,12 @@ export function createGroundKit(opts = {}) {
   const sky = createSky(renderer, T);
   group.add(sky.mesh);
 
+  // a small warm bounce, so a surface the sun has left keeps its own colour instead of going to
+  // whatever colour the sky is
+  const bounce = new THREE.AmbientLight(0xcfc2a9, 0.20);
+  bounce.name = 'bounce';
+  scene.add(bounce);
+
   const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
   hemi.name = 'hemi';
   scene.add(hemi);
@@ -602,18 +710,19 @@ export function createGroundKit(opts = {}) {
   const sun = new THREE.DirectionalLight(0xffffff, 3);
   sun.name = 'sun';
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera;
-  sc.left = -55; sc.right = 55; sc.top = 55; sc.bottom = -55; sc.near = 1; sc.far = 320;
-  sun.shadow.bias = -0.00035;
-  sun.shadow.normalBias = 0.035;
+  // wide across the street (both pavements and the buildings behind them), long along it, so a
+  // 34 degree sun can throw a shadow the full width of the carriageway
+  sc.left = -72; sc.right = 72; sc.top = 120; sc.bottom = -120; sc.near = 1; sc.far = 520;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.06;
   sun.shadow.radius = 2;
   scene.add(sun);
   scene.add(sun.target);
 
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.fog = new THREE.FogExp2(0xcfd8e0, 0.0034);
 
@@ -622,7 +731,7 @@ export function createGroundKit(opts = {}) {
     sunDir: new THREE.Vector3(), sunColor: C('#fff6e6'), power: 3,
     zenith: C('#2f66bd'), horizon: C('#cddbe8'), haze: C('#e3e8ea'), hazeAmount: 0.85,
     cloud: 0.28, night: 0, fog: C('#cfd8e0'), fogD: 0.0034,
-    hemiSky: C('#a8c2e6'), hemiGround: C('#8a7a60'), hemiInt: 0.6,
+    hemiSky: C('#cbc7bd'), hemiGround: C('#928778'), hemiInt: 0.6,
     exposure: 0.92, lamps: 0, hour: 12,
   };
 
@@ -665,7 +774,6 @@ export function createGroundKit(opts = {}) {
   }
 
   function setTimeOfDay(h) {
-    if (renderer && renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
     blendKeys(((h % 24) + 24) % 24);
     state.lamps = lampCurve(state.hour);
     const u = sky.uniforms;
@@ -711,20 +819,12 @@ export function createGroundKit(opts = {}) {
   }
 
   const clockStart = performance.now();
-  // الظل بيتحرك مع الكاميرا، فكان لازم خريطة الظل تترسم كل فريم. بنحرّكه كل ٢.٥ متر بس،
-  // وبين الحركتين الخريطة بتفضل زي ما هي — أرخص بحساب كبير على الموبايل.
-  let lastSunX = 1e9, lastSunZ = 1e9;
   function update(dt, camera) {
     if (camera) {
-      const dx = camera.position.x - lastSunX, dz = camera.position.z - lastSunZ;
-      if (dx * dx + dz * dz > 6.25) {
-        lastSunX = camera.position.x;
-        lastSunZ = camera.position.z;
-        sun.position.copy(camera.position).addScaledVector(state.sunDir, 150);
-        sun.target.position.set(camera.position.x, 0, camera.position.z);
-        sun.target.updateMatrixWorld();
-        renderer.shadowMap.needsUpdate = true;
-      }
+      sun.position.copy(camera.position).addScaledVector(state.sunDir, 150);
+      // الشبكة على ارتفاع ~١٠٠ م: هدف الظل لازم يمشي مع ارتفاع الكاميرا وإلا الصندوق يقع تحت الأرض
+      sun.target.position.set(camera.position.x, camera.position.y, camera.position.z);
+      sun.target.updateMatrixWorld();
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);
     }
     // faint lamp flicker so the pools are not perfectly flat

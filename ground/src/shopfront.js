@@ -93,7 +93,7 @@ function awningFabric(proj, w, sag, scallops, torn, bands = 0) {
     const u = i / nx, x = proj * u;
     for (let j = 0; j <= nz; j++) {
       const v = j / nz, z = -w / 2 + w * v;
-      const droop = -sag * Math.sin(Math.PI * v) * (1 - 0.25 * u);
+      const droop = -sag * Math.sin(Math.PI * v) * (1 - 0.38 * u);
       pos.push(x, -pitch * x + droop, z);
       uv.push((x / 0.8), (v * w) / 0.8);
     }
@@ -111,7 +111,7 @@ function awningFabric(proj, w, sag, scallops, torn, bands = 0) {
     pos.push(proj, bot, z); uv.push((v * w) / 0.8, 0.55);
   }
   for (let j = 0; j < nz; j++) {
-    if (torn && (j === 7 || j === 8 || j === 15)) continue;      // a tear, and a strip hanging off
+    if (torn && (j === 9 || j === 10)) continue;                 // one tear, one strip hanging off
     const a = base + j * 2;
     idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
   }
@@ -165,6 +165,7 @@ export function createShopfrontStrip(kit, opts = {}) {
     faceInset = 0,        // 0 = plinth face flush with the sidewalk outer edge
     plinthDepth = 1.7,    // runs back under the building line
     seed = 11,
+    style = 'la',          // 'la' = plate glass + signage band; 'cairo' = shutters, grilles, awnings
     textures,
     signTextures = null,
   } = opts;
@@ -176,9 +177,19 @@ export function createShopfrontStrip(kit, opts = {}) {
   // one bag per strip, so no two neighbours share a wall, a paint, a frontage or a trim scheme
   const nextKind = bag(['plaster', 'plaster', 'concrete', 'stone', 'tiles', 'plaster', 'stone', 'concrete', 'tiles'], rnd);
   const nextPaint = bag(PAINTS, rnd);
-  const nextFront = bag(['glass', 'glass', 'glass', 'grille', 'shutter', 'closed', 'glass', 'grille'], rnd);
-  const nextTrim = bag(['timber', 'painted', 'metal', 'timber', 'painted'], rnd);
+  // LA storefronts are mostly plate glass; a security grille is the exception, not the rule
+  const nextFront = style === 'la'
+    ? bag(['glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'glass', 'grille', 'shutter'], rnd)
+    : bag(['glass', 'glass', 'glass', 'grille', 'shutter', 'closed', 'glass', 'grille'], rnd);
+  // an American storefront's trims and capping boards are painted steel, aluminium or stone; a timber
+  // capping board under the glass is a fence bolted to the wall
+  const nextTrim = style === 'la'
+    ? bag(['painted', 'metal', 'painted', 'metal', 'painted'], rnd)
+    : bag(['timber', 'painted', 'metal', 'timber', 'painted'], rnd);
   const nextRiser = bag(['boards', 'tile', 'plaster', 'boards', 'timber', 'metal'], rnd);
+  // an American storefront base is stucco, tile or stone; a dark timber plank band under the glass
+  // reads as a fence bolted to the wall
+  const nextRiserLA = bag(['plaster', 'tile', 'plaster', 'metal', 'plaster', 'tile'], rnd);
   const group = new THREE.Group();
   group.name = 'shopfront-strip-' + (side > 0 ? 'E' : 'W');
 
@@ -301,7 +312,11 @@ export function createShopfrontStrip(kit, opts = {}) {
       ? new THREE.MeshStandardMaterial({ color: new THREE.Color(pick(['#4a3a2c', '#5a4632', '#3f3328', '#6b5a44'])), roughness: 0.9, metalness: 0 })
       : trimScheme === 'metal'
         ? new THREE.MeshStandardMaterial({ color: 0x4a4c4c, roughness: 0.55, metalness: 0.5 })
-        : new THREE.MeshStandardMaterial({ color: paint.clone().multiplyScalar(0.74).lerp(new THREE.Color('#d8d2c4'), 0.22), roughness: 0.9, metalness: 0 });
+        : style === 'la'
+          // painted trim on an LA shopfront is cream or grey aluminium, never a darker wash of the wall:
+          // a warm brown band under the glass reads as a timber plank bolted to the wall
+          ? new THREE.MeshStandardMaterial({ color: new THREE.Color(pick(['#e4dfd2', '#d2ccbe', '#bcb7aa', '#918e86'])), roughness: 0.62, metalness: 0.08 })
+          : new THREE.MeshStandardMaterial({ color: paint.clone().multiplyScalar(0.74).lerp(new THREE.Color('#d8d2c4'), 0.22), roughness: 0.9, metalness: 0 });
 
     // plinth: face flush with the sidewalk edge, running back under the building line
     const plinthGeo = new THREE.BoxGeometry(plinthDepth, 0.4, w);
@@ -400,10 +415,16 @@ export function createShopfrontStrip(kit, opts = {}) {
     // Collected here and flushed into instanced meshes after the loop, so the whole strip is one
     // draw call per finish instead of two or three meshes per unit. The variation is kept as a
     // per-instance colour, which is what an InstancedMesh carries anyway.
-    const riserKind = nextRiser();
+    const riserKind = style === 'la' ? nextRiserLA() : nextRiser();
     const riserTop = 1.02;
-    const riserCol = riserKind === 'tile' ? new THREE.Color(nextPaint())
-      : riserKind === 'timber' ? new THREE.Color(pick(['#4a3a2c', '#3f3328', '#5a4632']))
+    // an LA storefront base is stucco or stone in its own neutral tone, not the shop's wall paint: a
+    // warm paint on the riser reads as a timber plank bolted under the glass
+    const riserCol = style === 'la'
+      ? (riserKind === 'tile' ? new THREE.Color(pick(['#b9b3a5', '#a8a294', '#c2bcae']))
+        : riserKind === 'metal' ? new THREE.Color(pick(['#8f8b83', '#7d7f7c', '#96928a']))
+          : new THREE.Color(pick(['#c9c4b8', '#bab5a9', '#a9a49a', '#c3bdb0'])))
+      : riserKind === 'tile' ? new THREE.Color(nextPaint())
+      : riserKind === 'timber' ? new THREE.Color(pick(['#8d8578', '#7d766a', '#968d7e']))
         : riserKind === 'metal' ? new THREE.Color(pick(['#8f8b83', '#6e7a74', '#7c6a58']))
           : riserKind === 'plaster' ? paint.clone().multiplyScalar(0.86)
             : paint.clone().multiplyScalar(0.8).lerp(new THREE.Color('#2e2a24'), 0.25);
@@ -415,7 +436,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       riserParts[riserKind].push({ x: faceX + dir * 0.015, y: 0.4 + (riserTop - 0.4) / 2, z: za + len / 2, h: riserTop - 0.4, len, col: riserCol });
       if (riserKind === 'boards' || riserKind === 'tile') {
         // a capping board on top of the riser, so it reads as a shopfront base and not a painted wall
-        capParts[trimScheme].push({ x: faceX + dir * 0.03, y: riserTop + 0.02, z: za + len / 2, len, col: trimMat.color });
+        capParts[trimScheme].push({ x: faceX + dir * 0.03, y: riserTop + 0.02, z: za + len / 2, len, col: style === 'la' ? new THREE.Color('#8d8b86') : trimMat.color });
       }
     }
 
@@ -471,10 +492,15 @@ export function createShopfrontStrip(kit, opts = {}) {
     // grille on the strip in one instanced mesh, so the whole street's grilles cost one draw call.
     function addShish(zc, y0, h, wdt) {
       const pat = nextShish();
-      const x = faceX + dir * 0.125;
+      // a grille sits inside the opening, behind the frame, and its bars are spaced wide enough to see
+      // through: a picket of bars at 130 mm reads as a fence across the shopfront, not a shutter
+      const inset = 0.07;
+      const x = faceX + dir * 0.115;
       const col = grilleCol;
-      const bar = (y, z, sy, sz, rot) => shishParts.push({ x, y, z, sx: 0.022, sy, sz, rot: rot || 0, col });
-      const step = 0.13;
+      const y0i = y0 + inset, hi = h - inset * 2, wdti = wdt - inset * 2;
+      y0 = y0i; h = hi; wdt = wdti;
+      const bar = (y, z, sy, sz, rot) => shishParts.push({ x, y, z, sx: 0.026, sy, sz, rot: rot || 0, col });
+      const step = 0.20;
       if (pat === 'bars' || pat === 'mesh' || pat === 'circle') {
         const n = Math.max(2, Math.round(wdt / step));
         for (let i = 0; i <= n; i++) bar(y0 + h / 2, zc - wdt / 2 + (wdt / n) * i, h, 0.022, 0);
@@ -484,7 +510,7 @@ export function createShopfrontStrip(kit, opts = {}) {
         for (let i = 0; i <= n; i++) bar(y0 + (h / n) * i, zc, 0.022, wdt, 0);
       }
       if (pat === 'mesh') {
-        const n = Math.max(2, Math.round(h / 0.22));
+        const n = Math.max(2, Math.round(h / 0.30));
         for (let i = 0; i <= n; i++) bar(y0 + (h / n) * i, zc, 0.018, wdt, 0);
       }
       if (pat === 'lattice') {
@@ -494,7 +520,7 @@ export function createShopfrontStrip(kit, opts = {}) {
         const reach = L * 0.5 * Math.SQRT1_2;
         const half = Math.min(wdt / 2 - reach * 0.9, h / 2 - reach * 0.9);
         if (half > 0.1) {
-          const n = Math.max(3, Math.round((half * 2) / 0.28));
+          const n = Math.max(3, Math.round((half * 2) / 0.34));
           for (let i = 0; i < n; i++) {
             const t = -half + (2 * half) * (i / (n - 1));
             bar(y0 + h / 2, zc + t, 0.018, L, Math.PI / 4);
@@ -591,7 +617,10 @@ export function createShopfrontStrip(kit, opts = {}) {
     // almost every ground-floor unit has something over its opening: bare wall is the exception, not
     // the default, and a bare stretch is what reads as an unfinished street
     const awRoll = rnd();
-    const awKind = awRoll < 0.8 ? 'fabric' : awRoll < 0.94 ? 'metal' : 'none';
+    // LA: awnings on about a third of the units, and the signage band does the work awnings did in Cairo
+    const awKind = style === 'la'
+      ? (awRoll < 0.33 ? 'fabric' : awRoll < 0.45 ? 'metal' : 'none')
+      : (awRoll < 0.8 ? 'fabric' : awRoll < 0.94 ? 'metal' : 'none');
     const aw = Math.min(w - 1.3, 2.85, w * (0.52 + rnd() * 0.22));
     const proj = Math.min(1.2, 1.0 + rnd() * 0.3);
     if (awKind === 'fabric') {
@@ -604,7 +633,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       if (rnd() < 0.18) col.multiplyScalar(0.86);          // one that has not been cleaned
       awningList.push({
         variant, col, x: faceX + dir * 0.075, y: AWNING_Y, z: cz,
-        rotY: dir > 0 ? 0 : Math.PI, sw: aw / 2.4,
+        rotY: dir > 0 ? 0 : Math.PI, sw: aw / 2.4, dir, faceX,
       });
     } else if (awKind === 'metal') {
       // a metal canopy is a sheet on the same frame, not a floating card: same instance path, same
@@ -612,12 +641,16 @@ export function createShopfrontStrip(kit, opts = {}) {
       awningList.push({
         variant: 4, col: new THREE.Color(pick(['#8d9296', '#7d8a86', '#9a938a'])),
         x: faceX + dir * 0.075, y: AWNING_Y, z: cz, rotY: dir > 0 ? 0 : Math.PI, sw: aw / 2.4,
+        metal: true, dir, faceX,
       });
     }
 
     // ---- signboard: recessed frame, slight forward tilt, grime under it
     const signW = Math.min(aw, 1.5 + rnd() * 1.6);
-    const signY = (awKind === 'none' ? 3.22 : 3.55) + rnd() * 0.58;
+    // the signage band sits at the top of the ground-floor retail height, not just above the opening
+    const signY = style === 'la'
+      ? 4.15 + rnd() * 0.30
+      : (awKind === 'none' ? 3.22 : 3.55) + rnd() * 0.58;
     info.signY = signY;
     const signMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(pick(['#cfc7b4', '#b9ae97', '#8f8a7c', '#d8d2c2'])),
@@ -683,20 +716,52 @@ export function createShopfrontStrip(kit, opts = {}) {
   const clothStripe = new THREE.MeshStandardMaterial({
     map: T.canvas, color: 0xffffff, roughness: 0.97, metalness: 0, side: THREE.DoubleSide, vertexColors: true,
   });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.55, side: THREE.DoubleSide });
+  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.32, side: THREE.DoubleSide });
+  // a metal canopy is a sheet bent over the frame: it cambers across its width, drops toward the
+  // street, and rolls down at the front edge into a fascia. A flat plate with a lip reads as a card.
   const canopyGeo = (() => {
-    const plate = new THREE.BoxGeometry(1.05, 0.03, 2.4);
-    plate.rotateZ(-0.17);
-    plate.translate(0.52, -0.09, 0);
-    const lip = new THREE.BoxGeometry(0.03, 0.12, 2.4);
-    lip.translate(1.03, -0.22, 0);
-    return mergeGeos([plate, lip]);
+    const proj = 1.05, w = 2.4, N = 6, M = 12;
+    const pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      for (let j = 0; j <= M; j++) {
+        const v = j / M;
+        const x = u * proj;
+        const z = (v - 0.5) * w;
+        const camber = 0.055 * Math.sin(Math.PI * v) * (0.35 + 0.65 * u);
+        const y = -0.09 - 0.17 * u + camber;
+        pos.push(x, y, z);
+      }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+      const a = i * (M + 1) + j, b = a + 1, c = a + M + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    const sheet = new THREE.BufferGeometry();
+    sheet.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    sheet.setIndex(idx);
+    sheet.computeVertexNormals();
+    const parts = [sheet];
+    // rolled fascia following the camber, so the front edge has a thickness and catches a highlight
+    for (let j = 0; j < M; j++) {
+      const v0 = j / M, v1 = (j + 1) / M;
+      const y0 = -0.09 - 0.17 + 0.055 * Math.sin(Math.PI * v0), y1 = -0.09 - 0.17 + 0.055 * Math.sin(Math.PI * v1);
+      const g = new THREE.BufferGeometry();
+      const h = 0.15;
+      g.setAttribute('position', new THREE.Float32BufferAttribute([
+        proj, y0, (v0 - 0.5) * w, proj, y0 - h, (v0 - 0.5) * w, proj, y1, (v1 - 0.5) * w,
+        proj, y1, (v1 - 0.5) * w, proj, y0 - h, (v0 - 0.5) * w, proj, y1 - h, (v1 - 0.5) * w,
+      ], 3));
+      g.computeVertexNormals();
+      parts.push(g);
+    }
+    return mergeGeos(parts);
   })();
   const clothVariants = [
-    { geo: awningFabric(1.05, 2.4, 0.15, 9, false, 3), mat: clothStripe },   // striped, three bands
-    { geo: awningFabric(1.05, 2.4, 0.16, 9, false), mat: clothMat },         // plain
-    { geo: awningFabric(1.05, 2.4, 0.13, 5, true), mat: clothMat },          // torn
-    { geo: awningFabric(1.05, 2.4, 0.2, 13, false), mat: clothMat },         // deep sag
+    { geo: awningFabric(1.05, 2.4, 0.24, 9, false, 3), mat: clothStripe },   // striped, three bands
+    { geo: awningFabric(1.05, 2.4, 0.25, 9, false), mat: clothMat },         // plain
+    { geo: awningFabric(1.05, 2.4, 0.21, 5, true), mat: clothMat },          // torn
+    { geo: awningFabric(1.05, 2.4, 0.31, 13, false), mat: clothMat },        // deep sag
     { geo: canopyGeo, mat: canopyMat },                                      // metal canopy on the same frame
   ];
   for (let v = 0; v < clothVariants.length; v++) {
@@ -834,6 +899,8 @@ export function createShopfrontStrip(kit, opts = {}) {
     group.add(sm);
   }
 
+  group.userData.metalAwnings = awningList.filter((a) => a.metal);
+  group.userData.allAwnings = awningList;
   group.userData.glassMat = glassMat;
   group.userData.zc = (z0 + z1) / 2;
   group.userData.side = side;

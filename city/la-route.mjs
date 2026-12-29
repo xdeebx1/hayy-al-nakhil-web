@@ -1,5 +1,6 @@
 // لوس أنجلوس الحقيقية: بصمات بارتفاعات مقيسة وشبكة شوارع بعرضها الحقيقي.
 import * as THREE from 'three';
+import { createGroundKit } from '../ground/src/kit.js';
 
 const root = document.getElementById('la-root');
 const hud = document.getElementById('la-hud');
@@ -216,7 +217,7 @@ async function main() {
 
     const LIGHT_FALLBACK = 0xcddbe8;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(LIGHT_FALLBACK);
+    scene.background = new THREE.Color(0xcddbe8);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 12000);
     camera.rotation.order = 'YXZ';
     if (typeof __spawn !== 'undefined') {
@@ -224,43 +225,17 @@ async function main() {
       camera.rotation.set(0.0, __spawn.dir, 0);
     }
 
-    // إضاءة من أرقام عدة الأرض: عصر (١٦:٠٠) — شمس منخفضة تعمل ظلالاً تعبر الشارع
-    const LIGHT = { sunEl: 30, sunAz: 246, sun: 0xffe3bc, power: 2.35, zenith: 0x3a70bb, horizon: 0xd9d3c6,
-      haze: 0xe6dccb, hemiSky: 0x9db4d2, hemiGround: 0x7d6a4e, hemi: 0.55, fog: 0xcfc7b8, fogD: 0.0011 };
-    scene.fog = new THREE.FogExp2(LIGHT.fog, LIGHT.fogD);
-    scene.add(new THREE.HemisphereLight(LIGHT.hemiSky, LIGHT.hemiGround, LIGHT.hemi));
-    const sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.power);
-    const sunEl = LIGHT.sunEl * Math.PI / 180, sunAz = LIGHT.sunAz * Math.PI / 180;
-    const sunDir = new THREE.Vector3(Math.cos(sunEl) * Math.sin(sunAz), Math.sin(sunEl), Math.cos(sunEl) * Math.cos(sunAz));
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 1400;
-    sun.shadow.camera.left = -160; sun.shadow.camera.right = 160;
-    sun.shadow.camera.top = 160; sun.shadow.camera.bottom = -160;
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.6;
-    scene.add(sun);
-    scene.add(sun.target);
-    const fitSun = (p) => {
-      sun.target.position.set(p.x, p.y, p.z);
-      sun.position.set(p.x + sunDir.x * 700, p.y + sunDir.y * 700, p.z + sunDir.z * 700);
-      sun.target.updateMatrixWorld();
-      sun.shadow.camera.updateProjectionMatrix();
-    };
-
-    // سماء: تدرّج من الأفق للسمت مع حزام ضباب دافئ عند الأفق
-    const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { zen: { value: new THREE.Color(LIGHT.zenith) }, hor: { value: new THREE.Color(LIGHT.horizon) }, haze: { value: new THREE.Color(LIGHT.haze) } },
-      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 zen; uniform vec3 hor; uniform vec3 haze; varying vec3 vD;' +
-        'void main(){ float h = clamp(vD.y, 0.0, 1.0); vec3 c = mix(hor, zen, pow(h, 0.55));' +
-        'float band = exp(-h * 9.0); c = mix(c, haze, band * 0.55); gl_FragColor = vec4(c, 1.0); }',
+    // الضوء والسماء والضباب من عدة الأرض (patch 30): شمس كانون أول في لوس أنجلوس
+    const SPAWN_W = 14.7;          // عرض الشارع المقيس عند نقطة الوقوف
+    const kit = createGroundKit({
+      scene, renderer, basePath: '../ground/textures',
+      length: 160, roadWidth: SPAWN_W, walkWidth: 2.4, sidewalk: 'concrete',
     });
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), skyMat);
-    sky.frustumCulled = false;
-    scene.add(sky);
+    kit.setTimeOfDay(12.4);
+    const kitGround = kit.group.getObjectByName('ground');
+    if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
+    kit.group.position.set(SPAWN[0], HF.at(SPAWN[0], SPAWN[1]), SPAWN[1]);
+    kit.group.rotation.y = dir;
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
@@ -368,7 +343,9 @@ async function main() {
         roadUv.push(u1, 0, u1, v1, u0, v1);
 
         const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-        if ((mx - SPAWN[0]) * (mx - SPAWN[0]) + (mz - SPAWN[1]) * (mz - SPAWN[1]) > DETAIL_R * DETAIL_R) continue;
+        const dSpawn = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
+        if (dSpawn < 62) continue;          // الشارع المجهّز من العدة يغطي هذا النطاق
+        if (dSpawn > DETAIL_R) continue;
         detailedEdges++;
 
         // بردرة + رصيف على كل جانب
@@ -470,7 +447,7 @@ async function main() {
       return;
     }
 
-    fitSun(camera.position);
+    kit.update(0, camera);
     const cv = renderer.domElement;
     const keys = {};
     let drag = null, yaw = camera.rotation.y, pitch = camera.rotation.x;
@@ -504,8 +481,7 @@ async function main() {
       camera.position.x += (-s * f + c * r) * sp * dt;
       camera.position.z += (-c * f - s * r) * sp * dt;
       camera.rotation.set(pitch, yaw, 0);
-      fitSun(camera.position);
-      sky.position.copy(camera.position);
+      kit.update(dt, camera);
       renderer.render(scene, camera);
       frames++;
       if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +

@@ -267,7 +267,7 @@ async function main() {
         const dx = bx - ax, dz = bz - az;
         const len = Math.hypot(dx, dz) || 1;
         const nx = (-dz / len) * w / 2, nz = (dx / len) * w / 2;
-        const ay = HF.at(ax, az) + 0.12, by = HF.at(bx, bz) + 0.12;
+        const ay = HF.at(ax, az) + 0.35, by = HF.at(bx, bz) + 0.35;
         roadPos.push(ax + nx, ay, az + nz, ax - nx, ay, az - nz, bx + nx, by, bz + nz);
         roadPos.push(ax - nx, ay, az - nz, bx - nx, by, bz - nz, bx + nx, by, bz + nz);
       }
@@ -275,7 +275,11 @@ async function main() {
     const rg = new THREE.BufferGeometry();
     rg.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
     rg.computeVertexNormals();
-    scene.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x8a8781, roughness: 1 })));
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const roadMesh = new THREE.Mesh(rg, roadMat);
+    roadMesh.frustumCulled = false;
+    scene.add(roadMesh);
+    window.__roadTris = roadPos.length / 9;
 
     if (q.get('top') === '1') {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
@@ -333,7 +337,7 @@ async function main() {
       camera.rotation.set(pitch, yaw, 0);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud(buildings.length + ' مبنى · ' + edges.length + ' شارع · أعلى ' + Math.round(maxH) + 'م' +
+      if (frames === 1) setHud(buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' مثلث طريق · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

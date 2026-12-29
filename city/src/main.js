@@ -45,7 +45,8 @@ async function init() {
   await document.fonts.ready;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const shotMode = new URLSearchParams(location.search).has('pause');
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: shotMode });
   } catch (err) {
     showFatal('المتصفح ده مش قادر يشغّل WebGL، فالمشهد ثلاثي الأبعاد مش هيظهر هنا. افتح اللينك في سفاري أو كروم.',
       'This browser could not start WebGL, so the 3D scene cannot run here.');

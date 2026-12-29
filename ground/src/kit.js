@@ -54,7 +54,11 @@ export function createGroundKit(opts = {}) {
 
   const halfW = roadWidth / 2;
   const kerbW = 0.16;
-  const walkOuter = halfW + kerbW + walkWidth;
+  // walkIncludesKerb: the kerb sits inside the stated pavement width, so
+  // walkOuterX = halfW + walkWidth (the lead's layout: road 7.2, walk 3.4, outer 7.0).
+  const walkIncludesKerb = opts.walkIncludesKerb ?? false;
+  const effWalk = walkIncludesKerb ? Math.max(0.6, walkWidth - kerbW) : walkWidth;
+  const walkOuter = halfW + kerbW + effWalk;
 
   // ---------------------------------------------------------------- materials
   const roadMat = new THREE.MeshStandardMaterial({
@@ -219,8 +223,8 @@ export function createGroundKit(opts = {}) {
     group.add(margin);
 
     // sidewalk base slab (top at 0.14, pavers take it to ~0.17)
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(walkWidth, 0.14, length), slabMat);
-    slab.position.set(s * (halfW + kerbW + walkWidth / 2), 0.07, 0);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(effWalk, 0.14, length), slabMat);
+    slab.position.set(s * (halfW + kerbW + effWalk / 2), 0.07, 0);
     slab.receiveShadow = true;
     group.add(slab);
   }
@@ -229,7 +233,7 @@ export function createGroundKit(opts = {}) {
   const pitZ = [];
   for (let z = -length / 2 + 9; z < length / 2 - 6; z += 11) pitZ.push(z);
   const CELL = 0.42, GAP = 0.012, STEP = CELL + GAP;
-  const cols = Math.floor(walkWidth / STEP);
+  const cols = Math.floor(effWalk / STEP);
   const rows = Math.floor(length / STEP);
   const paverGeo = new THREE.BoxGeometry(CELL, 0.032, CELL);
   const paverColors = ['#cfc8ba', '#c3bcae', '#d6cfbf', '#b8b1a4', '#c9c2b2', '#aea79b',
@@ -246,7 +250,7 @@ export function createGroundKit(opts = {}) {
         const z = -length / 2 + 0.3 + r * STEP + CELL / 2;
         if (Math.abs(x) > walkOuter - 0.1) continue;
         let inPit = false;
-        for (const pz of pitZ) if (Math.abs(z - pz) < 0.72 && Math.abs(Math.abs(x) - (halfW + kerbW + walkWidth * 0.62)) < 0.72) inPit = true;
+        for (const pz of pitZ) if (Math.abs(z - pz) < 0.72 && Math.abs(Math.abs(x) - (halfW + kerbW + effWalk * 0.62)) < 0.72) inPit = true;
         if (inPit) continue;
         dummy.position.set(x + (rnd() - 0.5) * 0.012, 0.156 + (rnd() - 0.5) * 0.003, z + (rnd() - 0.5) * 0.012);
         dummy.rotation.set(0, (rnd() - 0.5) * 0.035, 0);
@@ -274,7 +278,7 @@ export function createGroundKit(opts = {}) {
   const frameMat = new THREE.MeshStandardMaterial({ map: T.pitFrame, color: 0x8a8884, roughness: 0.96, metalness: 0 });
   for (const s of [-1, 1]) {
     for (const z of pitZ) {
-      const cx = s * (halfW + kerbW + walkWidth * 0.62);
+      const cx = s * (halfW + kerbW + effWalk * 0.62);
       const soil = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), soilMat);
       soil.rotation.x = -Math.PI / 2;
       soil.position.set(cx, 0.146, z);
@@ -305,7 +309,7 @@ export function createGroundKit(opts = {}) {
   let gi = 0;
   for (const s of [-1, 1]) {
     for (const z of pitZ) {
-      const cx = s * (halfW + kerbW + walkWidth * 0.62);
+      const cx = s * (halfW + kerbW + effWalk * 0.62);
       for (let k = 0; k < 26; k++) {
         const a = rnd() * Math.PI * 2, rr = 0.34 + rnd() * 0.16;
         dummy.position.set(cx + Math.cos(a) * rr, 0.150 + rnd() * 0.014, z + Math.sin(a) * rr);
@@ -379,7 +383,7 @@ export function createGroundKit(opts = {}) {
   const poleZ = [];
   for (let z = -length / 2 + 20; z < length / 2 - 10; z += 38) poleZ.push(z);
   for (const z of poleZ) {
-    const x = -(halfW + kerbW + walkWidth - 0.35);
+    const x = -(halfW + kerbW + effWalk - 0.35);
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 9, 8), woodMat);
     p.position.set(x, 4.5, z); p.castShadow = true;
     group.add(p);
@@ -555,7 +559,7 @@ export function createGroundKit(opts = {}) {
   // Positions other agents can attach shopfronts, awnings, cables and clutter to,
   // instead of hand-placing props against guessed coordinates.
   const lines = {
-    length, roadWidth, walkWidth, halfW, kerbWidth: kerbW, walkOuter,
+    length, roadWidth, walkWidth: effWalk, bandWidth: walkWidth, walkIncludesKerb, halfW, kerbWidth: kerbW, walkOuter,
     roadY: 0.02, kerbTop: 0.17, walkTop: 0.18,
     kerbFaceX: halfW,            // road edge / kerb nose
     walkInnerX: halfW + kerbW,   // sidewalk starts just behind the kerb

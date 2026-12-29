@@ -14,7 +14,7 @@ function mulberry32(a) {
 }
 
 const M = () => ({
-  plastic: new THREE.MeshStandardMaterial({ color: 0xc4bfb0, roughness: 0.8, metalness: 0.02 }),
+  plastic: new THREE.MeshStandardMaterial({ color: 0xa7a298, roughness: 0.95, metalness: 0.0 }),
   steel: new THREE.MeshStandardMaterial({ color: 0x8d8f8c, roughness: 0.45, metalness: 0.7 }),
   darkSteel: new THREE.MeshStandardMaterial({ color: 0x3c3f40, roughness: 0.55, metalness: 0.65 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x7a5f3f, roughness: 0.94, metalness: 0 }),

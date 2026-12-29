@@ -148,7 +148,7 @@ export function createShopfrontStrip(kit, opts = {}) {
 
     if (front === 'glass') {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, winW), glassMat);
-      glass.position.set(faceX + dir * 0.04, sillY + winH / 2, winZ);
+      glass.position.set(faceX + dir * 0.075, sillY + winH / 2, winZ);
       unit.add(glass);
       const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), plinthMat);
       sill.position.set(faceX + dir * 0.05, sillY, winZ);
@@ -168,7 +168,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       unit.add(box);
     } else if (front === 'grille') {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, winW), glassMat);
-      glass.position.set(faceX + dir * 0.02, sillY + winH / 2, winZ);
+      glass.position.set(faceX + dir * 0.075, sillY + winH / 2, winZ);
       unit.add(glass);
       for (let b = 0; b < 7; b++) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, 0.035), grilleMat);
@@ -178,6 +178,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), plinthMat);
       sill.position.set(faceX + dir * 0.05, sillY, winZ);
       unit.add(sill);
+      addInterior(winZ, sillY, winH, winW);
     } else {
       // closed front: plain wall with a vent block, no glazing at all
       const vent = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.5, 0.7), grilleMat);
@@ -193,12 +194,12 @@ export function createShopfrontStrip(kit, opts = {}) {
       });
       const back = new THREE.Mesh(new THREE.PlaneGeometry(wdt, h), mat);
       back.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-      back.position.set(faceX + side * 1.0, y0 + h / 2, zc);
+      back.position.set(faceX + dir * 0.022, y0 + h / 2, zc);
       unit.add(back);
       interiors.push(mat);
       if (Math.abs(cz) < 45 && interiorLights.length < 8) {
-        const pl = new THREE.PointLight(0xffcf9a, 1.6, 6.5, 2);
-        pl.position.set(faceX + side * 0.55, y0 + h * 0.55, zc);
+        const pl = new THREE.PointLight(0xffcf9a, 1.6, 5.0, 2);
+        pl.position.set(faceX + dir * 0.42, y0 + h * 0.55, zc);
         group.add(pl);
         interiorLights.push(pl);
       }
@@ -279,8 +280,8 @@ export function createShopfrontStrip(kit, opts = {}) {
 
   group.userData.setLampLevel = (v) => {
     for (const m of signs) m.emissiveIntensity = 0.12 + v * 1.5;
-    for (const m of interiors) m.emissiveIntensity = 0.35 + v * 1.3;
-    for (const l of interiorLights) l.intensity = 1.2 + v * 7;
+    for (const m of interiors) m.emissiveIntensity = 0.22 + v * 1.7;
+    for (const l of interiorLights) l.intensity = 0.7 + v * 4.5;
   };
   return group;
 }

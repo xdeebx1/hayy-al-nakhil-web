@@ -189,3 +189,14 @@ together, so signs light up at dusk and go dark at dawn with the lamps.
 - Demo: `walk` camera moved off the building line (x 7.55, 2.6 m out) so the near awning is not
   overhead; new `props` view at eye height beside a café set; `window.__probeCafe(side, z, inset, v)`
   drops one café variant in front of the camera for inspection.
+
+## Patch 7: building line at 7.00 m and night interiors
+
+- `createGroundKit({ roadWidth: 7.2, walkWidth: 3.4, walkIncludesKerb: true })` puts the building line at
+  |x| = 7.00 m. The 0.16 m kerb sits inside the stated pavement width, so paving runs 3.76-7.00 m and
+  `kit.lines.walkOuterX` is 7.0. Tree pits, lamps, bins, poles and props all follow `kit.lines`, so they
+  shift in automatically. Demo: `?road=7.2&walk=3.4&kerbinwalk=1`, view `seam`.
+- Interiors were being built 1 m behind an opaque wall, so they never showed; the panel now sits 2 cm in
+  front of the wall face, behind the glass (glass moved to 7.5 cm out). Grille frontages get a panel too.
+  Night emissive is 0.22 + 1.7 * lampLevel.
+- Café plastic dropped to 0xa7a298 at roughness 0.95.

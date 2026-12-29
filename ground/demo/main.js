@@ -13,7 +13,9 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 3000);
 
-const kit = createGroundKit({ scene, renderer, length: 240, roadWidth: 12, walkWidth: 4 });
+const q = new URLSearchParams(location.search);
+const ROAD = Number(q.get('road') || 12), WALK = Number(q.get('walk') || 4);
+const kit = createGroundKit({ scene, renderer, length: 240, roadWidth: ROAD, walkWidth: WALK, walkIncludesKerb: q.get('kerbinwalk') === '1' });
 
 // ---------------------------------------------------------- placeholder massing
 // Not part of the kit: plain grey volumes so the street has shade and scale.
@@ -62,6 +64,7 @@ const VIEWS = {
   shop2:  { pos: [9.4, 1.62, 26.0], target: [11.3, 2.2, 10.0], fov: 50 },
   walk:   { pos: [7.55, 1.62, 34.0], target: [8.7, 1.42, -12.0], fov: 55 },
   props:  { pos: [8.45, 1.45, -6.6], target: [9.45, 0.5, -9.9], fov: 62 },
+  seam:   { pos: [5.6, 1.35, 12.6], target: [7.0, 0.55, 9.2], fov: 55 },
 };
 function setView(timeName, viewName) {
   const h = TIME_PRESETS[timeName] ?? Number(timeName) ?? 12;

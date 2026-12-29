@@ -164,9 +164,10 @@ export function windowUnit(mats, w = 1.0, h = 1.35, opt = {}) {
   const fw = 0.10;
   const fm = frame === 'teal' ? mats.teal : frame === 'blue' ? mats.blue : frame === 'white' ? mats.stone : mats.timberWarm;
   const fd = 0.16;
-  add(g, box(w + fw * 2, fw, fd, 1), fm, 0, h + fw / 2, -0.09);
-  add(g, box(fw, h + fw, fd, 1), fm, -w / 2 - fw / 2, (h + fw) / 2, -0.09);
-  add(g, box(fw, h + fw, fd, 1), fm, w / 2 + fw / 2, (h + fw) / 2, -0.09);
+  // الحلق بارز ٣ سم عن سطح الحيط عشان يعمل ظله بنفسه
+  add(g, box(w + fw * 2, fw, fd, 1), fm, 0, h + fw / 2, 0.03);
+  add(g, box(fw, h + fw, fd, 1), fm, -w / 2 - fw / 2, (h + fw) / 2, 0.03);
+  add(g, box(fw, h + fw, fd, 1), fm, w / 2 + fw / 2, (h + fw) / 2, 0.03);
   add(g, box(w, 0.05, 0.07, 1), fm, 0, h * 0.55, -0.11);
   add(g, box(0.04, h, 0.07, 1), fm, 0, h / 2, -0.11);
   if (mashrabiya) {
@@ -189,8 +190,9 @@ export function windowUnit(mats, w = 1.0, h = 1.35, opt = {}) {
       add(g, box(sw * 0.96, h * 0.98, 0.05, 1), sm, sw * 0.48, h / 2, 0.07);
     }
   }
-  add(g, box(w + 0.36, 0.09, 0.34, 1), mats.stone, 0, -0.045, 0.06);
-  add(g, box(w + 0.42, 0.12, 0.20, 1), mats.stone, 0, h + 0.15, 0.02);
+  add(g, box(w + 0.40, 0.10, 0.40, 1), mats.stone, 0, -0.05, 0.09);
+  add(g, box(w + 0.46, 0.14, 0.30, 1), mats.stone, 0, h + 0.16, 0.06);
+  add(g, box(w + 0.50, 0.04, 0.36, 1), mats.stone, 0, h + 0.24, 0.09);
   return g;
 }
 
@@ -429,7 +431,8 @@ export function buildHouse(mats, opt = {}) {
   }
 
   // إفريز علوي
-  add(g, box(w + 0.3, 0.28, d + 0.3, 1.2), M.stone, 0, bodyY + bodyH + 0.14, 0);
+  add(g, box(w + 0.52, 0.16, d + 0.52, 1.2), M.stone, 0, bodyY + bodyH + 0.30, 0);
+  add(g, box(w + 0.36, 0.12, d + 0.36, 1.2), M.stone, 0, bodyY + bodyH + 0.16, 0);
   // سور السطح
   const ph = 0.95;
   const parY = bodyY + bodyH + 0.28;

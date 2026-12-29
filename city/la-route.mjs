@@ -1,6 +1,7 @@
 // لوس أنجلوس الحقيقية: بصمات بارتفاعات مقيسة وشبكة شوارع بعرضها الحقيقي.
 import * as THREE from 'three';
 import { createGroundKit } from '../ground/src/kit.js';
+import { createResidentialKit } from '../ground/src/residential.js';
 
 const root = document.getElementById('la-root');
 const hud = document.getElementById('la-hud');
@@ -247,6 +248,36 @@ async function main() {
 
     // العدة تبني مقطعاً مستقيماً واحداً بطول ٢٤٠ م على محور الشارع؛ ما بعد ذلك يبقى شرائطنا
     const KIT_R = 120;
+
+    // ---------------------------------------------------------------- البيوت على الشارع
+    // سطح الأرض وراء الرصيف (الحديقة/الفراغ)، ثم خط البناء، ثم صف بيوت لكل جانب
+    const lotMat = new THREE.MeshStandardMaterial({
+      map: kit.textures.earth, color: 0xb6a68c, roughness: 0.98, metalness: 0, envMapIntensity: 0.25,
+    });
+    kit.textures.earth.repeat.set(6, 6);
+    const LOTS_BACK = 26;
+    const walkOuter = kit.lines.walkOuterX;
+    for (const side of [-1, 1]) {
+      const g = new THREE.PlaneGeometry(LOTS_BACK, 240, 1, 1);
+      const m = new THREE.Mesh(g, lotMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(side * (walkOuter + LOTS_BACK / 2), kit.lines.walkTop - 0.01, 0);
+      m.receiveShadow = true;
+      kit.group.add(m);
+    }
+
+    const RES = createResidentialKit(kit, { seed: 31, basePath: '../ground/textures/res' });
+    const resStats = { houses: 0, tris: 0, draws: 0 };
+    for (const side of [-1, 1]) {
+      const batch = RES.createBatch();
+      batch.fillRow({ side, z0: -108, z1: 108, lots: 13, setback: 6.0, seed: 31 + side * 17, lotWidth: 15 });
+      const built = batch.build();
+      kit.group.add(built);
+      resStats.houses += batch.stats.houses;
+      resStats.tris += batch.stats.triangles;
+      resStats.draws += batch.stats.drawCalls;
+    }
+    window.__res = resStats;
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
@@ -495,7 +526,7 @@ async function main() {
       kit.update(dt, camera);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
+      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

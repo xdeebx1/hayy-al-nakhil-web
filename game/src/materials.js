@@ -50,12 +50,11 @@ function loadSet(loader, base, { albedo, repeat = 1 }) {
     return t;
   };
   const s = {
-    map: mk(albedo || `./assets/tex/pbr/${base}_albedo.png`, true),
-    normalMap: mk(`./assets/tex/pbr/${base}_normal.png`, false),
-    roughnessMap: mk(`./assets/tex/pbr/${base}_rough.png`, false),
+    map: mk(albedo || `./assets/tex/pbr/${base}_albedo.jpg`, true),
+    normalMap: mk(`./assets/tex/pbr/${base}_normal.jpg`, false),
+    roughnessMap: mk(`./assets/tex/pbr/${base}_rough.jpg`, false),
   };
-  const ao = mk(`./assets/tex/pbr/${base}_ao.png`, false);
-  s.aoMap = ao;
+  // AO متشال: الهندسة مبتعملش uv1، فـaoMap كان بيقرا تكسلة صفر وتضرب الخامة في أسود
   return s;
 }
 
@@ -187,8 +186,8 @@ export function makeMaterials(loader) {
   const sd = loadSet(L, 'sand', { albedo: './assets/tex/sand.jpg', repeat: 1 });
   const tb = {
     map: null,
-    normalMap: (() => { const t = L.load('./assets/tex/pbr/timber_normal.png'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.channel = 0; return t; })(),
-    roughnessMap: (() => { const t = L.load('./assets/tex/pbr/timber_rough.png'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.channel = 0; return t; })(),
+    normalMap: (() => { const t = L.load('./assets/tex/pbr/timber_normal.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.channel = 0; return t; })(),
+    roughnessMap: (() => { const t = L.load('./assets/tex/pbr/timber_rough.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.channel = 0; return t; })(),
   };
 
   const wall = (set, colour, rough = 1.0) => new THREE.MeshStandardMaterial({

@@ -114,7 +114,9 @@ async function main() {
     sun.position.set(-600, 900, 500);
     scene.add(sun);
 
-    const GROUND = 85;   // مستوى الحوض — الأرض مش مسطحة فعليًا، ده أول تمرير
+    // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
+    const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+    const GROUND = elevs.length ? Math.round(elevs[Math.floor(elevs.length / 2)]) : 85;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000),
       new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;

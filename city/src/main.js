@@ -111,7 +111,7 @@ async function init() {
   let pseed = 11;
   for (const side of [-1, 1]) {
     const row = createPalmRow(kit, {
-      side, z0: -42, z1: 34, spacing: 12, inset: 1.5, seed: pseed++, textures: palmTex,
+      side, z0: -46, z1: 34, spacing: 12, inset: 1.5, seed: pseed++, textures: palmTex,
     });
     scene.add(row);
     palms.push(row);
@@ -124,28 +124,36 @@ async function init() {
 
   // ---- عربيات الحزمة الأصلية: كل الـ١٤، مركونة على الرصيف وفي الحارة ----
   const VEHICLES = [
-    ['saloon',   -2.55,  -30,  0],
-    ['habba',     2.55,  -22,  Math.PI],
-    ['highland', -2.55,  -14,  0],
-    ['dabbab',    2.55,   -6,  Math.PI],
-    ['shas',     -2.55,    2,  0],
-    ['trail',     2.55,   10,  Math.PI],
-    ['desert',   -2.55,   18,  0],
-    ['hilux',     2.55,   -2,  Math.PI],
-    ['hiace',    -1.75,  -26,  0],
-    ['cyber',     1.75,  -10,  Math.PI],
-    ['truck',    -1.75,   14,  0],
-    ['tanker',    1.75,  -38,  Math.PI],
-    ['moto',     -3.05,   -6,  0],
-    ['cycle',     3.05,  -34,  Math.PI],
+    ['saloon',   -2.55,  -30,  0,          0x8d1f1f],
+    ['habba',     2.55,  -22,  Math.PI,    0x2b3a4a],
+    ['highland', -2.55,  -14,  0,          0x3a3d40],
+    ['dabbab',    2.55,   -6,  Math.PI,    0xc9bda4],
+    ['shas',     -2.55,    2,  0,          0x6b6f73],
+    ['trail',     2.55,   10,  Math.PI,    0x1d1f22],
+    ['desert',   -2.55,   18,  0,          0xb9ae95],
+    ['hilux',     2.55,   -2,  Math.PI,    0x4a5a63],
+    ['hiace',    -1.75,  -26,  0,          0x5d6167],
+    ['cyber',     1.75,  -10,  Math.PI,    0x24272b],
+    ['truck',    -1.75,   14,  0,          0xd8d3c8],
+    ['tanker',    1.75,  -38,  Math.PI,    0x3f4a52],
+    ['moto',     -3.05,   -6,  0,          0x7a2a24],
+    ['cycle',     3.05,  -34,  Math.PI,    0x2f4a35],
   ];
   app.vehicles = [];
-  for (const [name, vx, vz, ry] of VEHICLES) {
+  for (const [name, vx, vz, ry, tint] of VEHICLES) {
     new GLTFLoader().load(`./assets/models/vehicles/${name}.glb`, (gltf) => {
       const v = gltf.scene;
       const bb = new THREE.Box3().setFromObject(v);
       v.position.y -= bb.min.y;              // العجل على الأرض بالظبط
-      v.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      v.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true; o.receiveShadow = true;
+        // صبغة الهيكل بس — الزجاج والعجل والأنوار تفضل زي ما هي
+        if (/^(body|half|door)/i.test(o.name) && o.material && o.material.color) {
+          o.material = o.material.clone();
+          o.material.color.setHex(tint);
+        }
+      });
       const holder = new THREE.Group();
       holder.add(v);
       holder.position.set(vx, kit.lines.roadY, vz);
@@ -190,7 +198,7 @@ async function init() {
 
   // ---- مشاهد ----
   const views = {
-    street: { pos: [1.9, 1.66, 30], look: [-1.4, 3.0, -14], fov: 47 },
+    street: { pos: [1.9, 1.70, 32.5], look: [-1.2, 3.4, -14], fov: 45 },
     close:  { pos: [2.4, 1.70, 2], look: [-6.4, 3.4, -6.5], fov: 44 },
     detail: { pos: [1.2, 1.62, -1.5], look: [-6.0, 4.6, -8.0], fov: 36 },
     wide:   { pos: [22, 11, 34], look: [0, 2.0, -6], fov: 46 },

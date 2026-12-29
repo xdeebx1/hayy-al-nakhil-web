@@ -13,6 +13,7 @@ function tex(base, file, { srgb = false, repeat = [1, 1], mirrored = false, anis
   t.anisotropy = aniso;
   t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.userData.url = url;          // so a consumer can re-draw the image (e.g. to desaturate it)
   cache.set(url, t);
   return t;
 }
@@ -35,6 +36,7 @@ export function loadTextures(base = new URL('../textures/', import.meta.url).hre
     pitFrame: tex(base, 'pit_frame_512.png', { srgb: true }),
     shutter: tex(base, 'shutter_512.png', { srgb: true }),
     tiles: tex(base, 'tiles_glazed_512.png', { srgb: true }),
+    tilesNeutral: tex(base, 'tiles_neutral_512.png', { srgb: true }),   // the glazed tile with the green pulled out
     plaster: tex(base, '_plaster_ref_512.png', { srgb: true }),
     stone: tex(base, '_sandstone_ref_512.png', { srgb: true }),
     grime: tex(base, 'grime_256.png', { srgb: true }),

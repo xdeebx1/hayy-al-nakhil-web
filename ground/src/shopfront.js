@@ -38,7 +38,7 @@ function bag(items, rnd) {
 }
 
 // muted, chalky shopfront paints: dusty terracotta, faded green, cream, mustard, off-white, dark grey
-const PAINTS = ['#8a6a52', '#5f6b57', '#c3b79c', '#9a8a5e', '#d3cdbf', '#4c4e50', '#7c5b4e', '#6f7a72', '#b3a58c'];
+const PAINTS = ['#8a6a52', '#6d7168', '#c3b79c', '#9a8a5e', '#d3cdbf', '#4c4e50', '#7c5b4e', '#6f7a72', '#b3a58c'];
 const CANVAS = ['#9c8b74', '#7c8b7a', '#a8877a', '#bdb4a0', '#6d7570'];
 
 function sagGeometry(w, proj, sag, segments = 14) {
@@ -84,33 +84,48 @@ export function createShopfrontStrip(kit, opts = {}) {
   const backX = side * (L.walkOuterX + faceInset + plinthDepth);
   const dir = -side;                       // toward the street
 
-  const plinthMat = new THREE.MeshStandardMaterial({ map: T.stone.map || T.stone, color: 0x7d776c, roughness: 0.97, metalness: 0 });
-  const shutterMat = new THREE.MeshStandardMaterial({ map: T.shutter, color: 0xb9b6ae, roughness: 0.72, metalness: 0.35 });
-  // Shop glass is see-through: opaque glass turned every lit interior into a black rectangle at night.
-  // Opacity is driven from setLampLevel, so daytime still reads as a tinted pane with a sheen.
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x545f63, roughness: 0.05, metalness: 0.25, envMapIntensity: 1.5,
-    transparent: true, opacity: 0.92, depthWrite: false,
-  });
-  // A shop window reflects the street: bright sky at the top of the pane, the dark shopfronts and
-  // road opposite at the bottom. One additive gradient, so the glass stops being a flat sheet.
-  const reflTex = (() => {
-    const c = document.createElement('canvas');
-    c.width = 4; c.height = 128;
-    const g = c.getContext('2d').createLinearGradient(0, 0, 0, 128);
-    g.addColorStop(0.0, '#8e9aa4');
-    g.addColorStop(0.35, '#6d7880');
-    g.addColorStop(0.62, '#4a423a');
-    g.addColorStop(1.0, '#1d1a17');
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 128);
+  // Plinth and lower wall: ceramic tile at a 20 cm module, drawn once on a canvas. It is its own
+  // material, not a tint of the plaster above it, which is how an Egyptian ground floor is actually
+  // built: tile up to about a metre, plaster over the top of it.
+  const plinthTex = (() => {
+    const N = 4, px = 128, c = document.createElement('canvas');
+    c.width = c.height = N * px;
+    const g = c.getContext('2d');
+    g.fillStyle = '#6e6a61'; g.fillRect(0, 0, c.width, c.height);   // grout
+    let s2 = 7;
+    const r2 = () => { s2 = (s2 * 16807) % 2147483647; return s2 / 2147483647; };
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const v = 0.86 + r2() * 0.22;
+      const r = Math.round(176 * v), gg = Math.round(170 * v), b = Math.round(158 * v);
+      g.fillStyle = `rgb(${r},${gg},${b})`;
+      g.fillRect(i * px + 3, j * px + 3, px - 6, px - 6);
+      // a faint glaze sheen across the top of each tile
+      const grd = g.createLinearGradient(0, j * px, 0, j * px + px);
+      grd.addColorStop(0, 'rgba(255,255,255,0.10)');
+      grd.addColorStop(0.5, 'rgba(255,255,255,0)');
+      g.fillStyle = grd;
+      g.fillRect(i * px + 3, j * px + 3, px - 6, px - 6);
+    }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
     return t;
   })();
-  const reflMat = new THREE.MeshBasicMaterial({
-    map: reflTex, transparent: true, opacity: 0.42, depthWrite: false,
-    blending: THREE.AdditiveBlending,
+  const plinthMat = new THREE.MeshStandardMaterial({ map: plinthTex, color: 0xb6b0a4, roughness: 0.72, metalness: 0.03 });
+  // sills, copings and threshold steps are plain dressed stone, not tile: the tile texture stretched
+  // over a 0.24 m sill reads as a smooth slab, which is worse than no texture at all
+  const stoneMat = new THREE.MeshStandardMaterial({ map: T.stone.map || T.stone, color: 0x8f8a80, roughness: 0.95, metalness: 0 });
+  const copingMat = new THREE.MeshStandardMaterial({ map: T.stone.map || T.stone, color: 0x7d776c, roughness: 0.97, metalness: 0 });
+  const shutterMat = new THREE.MeshStandardMaterial({ map: T.shutter, color: 0xb9b6ae, roughness: 0.72, metalness: 0.35 });
+  // Shop glass is a dielectric, not a tinted sheet. MeshStandardMaterial with metalness 0 and a low
+  // roughness carries the Fresnel term for free: the environment is reflected weakly head-on and
+  // strongly at the grazing angle you actually walk past a front at, and the interior shows through
+  // where the angle is steep. The tint is near-neutral and dark; the reflection and the interior are
+  // what the eye should read, not the colour of the glass.
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x2f3436, roughness: 0.04, metalness: 0.0, envMapIntensity: 2.6,
+    transparent: true, opacity: 0.42, depthWrite: false,
   });
 
   const grilleMat = new THREE.MeshStandardMaterial({ color: 0x3b3e3f, roughness: 0.55, metalness: 0.75 });
@@ -122,7 +137,7 @@ export function createShopfrontStrip(kit, opts = {}) {
     plaster: (c) => new THREE.MeshStandardMaterial({ map: T.plaster, color: c, roughness: 0.94, metalness: 0 }),
     concrete: () => new THREE.MeshStandardMaterial({ map: T.concrete.map, normalMap: T.concrete.normalMap, color: 0xa39d92, roughness: 0.95, metalness: 0 }),
     stone: () => new THREE.MeshStandardMaterial({ map: T.stone, color: 0xb3a695, roughness: 0.96, metalness: 0 }),
-    tiles: (c) => new THREE.MeshStandardMaterial({ map: T.tiles, color: c, roughness: 0.55, metalness: 0.05 }),
+    tiles: (c) => new THREE.MeshStandardMaterial({ map: T.tilesNeutral, color: c, roughness: 0.62, metalness: 0.03 }),
   };
   const signs = [];
   const signHousingMat = new THREE.MeshStandardMaterial({ color: 0x3f3a33, roughness: 0.88, metalness: 0.05 });
@@ -152,7 +167,15 @@ export function createShopfrontStrip(kit, opts = {}) {
   // stall risers and their capping boards, collected per finish and flushed into instanced meshes
   const riserParts = { boards: [], tile: [], plaster: [], timber: [], metal: [] };
   const capParts = { timber: [], painted: [], metal: [] };
-  const reflections = [];
+  const frameParts = [];
+  const shishParts = [];
+  const shutterParts = [];
+  // straight vertical bars are by far the commonest; the decorative patterns are the exception, or the
+  // street reads as a catalogue of grilles rather than as a street
+  const nextShish = bag(['bars', 'bars', 'mesh', 'bars', 'slats', 'bars', 'bars', 'mesh', 'bars', 'bars', 'lattice', 'bars', 'circle', 'bars'], rnd);
+  const grilleCol = new THREE.Color('#2c2e2d');
+  const shutterCol = new THREE.Color('#8d8a82');
+  const metalCol = new THREE.Color('#5c5f60');
   const unitInfo = [];          // boundaries, door and sign height, so props can mount things where they belong
   let z = z0;
   while (z < z1) {
@@ -175,7 +198,14 @@ export function createShopfrontStrip(kit, opts = {}) {
         : new THREE.MeshStandardMaterial({ color: paint.clone().multiplyScalar(0.74).lerp(new THREE.Color('#d8d2c4'), 0.22), roughness: 0.9, metalness: 0 });
 
     // plinth: face flush with the sidewalk edge, running back under the building line
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(plinthDepth, 0.4, w), plinthMat);
+    const plinthGeo = new THREE.BoxGeometry(plinthDepth, 0.4, w);
+    {
+      // 0.8 m of texture across four tiles, so one tile is 20 cm on the face that matters
+      const uv = plinthGeo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / 0.8), uv.getY(i) * 0.5);
+      uv.needsUpdate = true;
+    }
+    const plinth = new THREE.Mesh(plinthGeo, plinthMat);
     plinth.position.set((faceX + backX) / 2, 0.2, cz);
     plinth.castShadow = true; plinth.receiveShadow = true;
     unit.add(plinth);
@@ -194,7 +224,7 @@ export function createShopfrontStrip(kit, opts = {}) {
     unit.add(wall);
 
     // coping / cornice on top, proud of the wall
-    const coping = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, w), plinthMat);
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, w), copingMat);
     coping.position.set(faceX + side * 0.08, 0.4 + wallH + 0.06, cz);
     coping.castShadow = true;
     unit.add(coping);
@@ -253,7 +283,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       unit.add(bar);
     }
     if (rnd() > 0.45) {   // some have a threshold step, some are flush
-      const step = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.11, doorW + 0.3), plinthMat);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.11, doorW + 0.3), stoneMat);
       step.position.set(faceX + dir * 0.2, 0.455, doorZ);
       step.castShadow = true; step.receiveShadow = true;
       unit.add(step);
@@ -294,8 +324,8 @@ export function createShopfrontStrip(kit, opts = {}) {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, winW), glassMat);
       glass.position.set(faceX + dir * 0.075, sillY + winH / 2, winZ);
       unit.add(glass);
-      addReflection(winZ, sillY, winH, winW);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), plinthMat);
+      addLights(winZ, sillY, winH, winW);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), stoneMat);
       sill.position.set(faceX + dir * 0.05, sillY, winZ);
       sill.castShadow = true;
       unit.add(sill);
@@ -303,25 +333,24 @@ export function createShopfrontStrip(kit, opts = {}) {
       head.position.set(faceX + dir * 0.05, sillY + winH + 0.06, winZ);
       unit.add(head);
       addInterior(winZ, sillY, winH, winW);
+      // shish hadid on every glazed ground-floor window: the one thing that makes a street Egyptian
+      if (rnd() > 0.22) addShish(winZ, sillY, winH, winW);
     } else if (front === 'shutter') {
-      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH + 0.3, winW), shutterMat);
-      sh.position.set(faceX + dir * 0.03, sillY + (winH + 0.3) / 2 - 0.1, winZ);
-      sh.castShadow = true;
-      unit.add(sh);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, winW + 0.2), metalMat);
-      box.position.set(faceX + dir * 0.02, sillY + winH + 0.28, winZ);
-      unit.add(box);
+      // some are down, some are part up: the panel height is the front's, the box and rails are fixed
+      const drop = 0.55 + rnd() * 0.45;
+      const shH = (winH + 0.3) * drop;
+      shutterParts.push({ x: faceX + dir * 0.03, y: sillY + winH + 0.15 - shH / 2, z: winZ, sx: 0.07, sy: shH, sz: winW, col: shutterCol });
+      shutterParts.push({ x: faceX + dir * 0.02, y: sillY + winH + 0.30, z: winZ, sx: 0.22, sy: 0.24, sz: winW + 0.2, col: metalCol });
+      for (const dz of [-winW / 2 - 0.045, winW / 2 + 0.045]) {
+        shutterParts.push({ x: faceX + dir * 0.035, y: sillY + (winH + 0.3) / 2 - 0.1, z: winZ + dz, sx: 0.06, sy: winH + 0.3, sz: 0.05, col: metalCol });
+      }
     } else if (front === 'grille') {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, winW), glassMat);
       glass.position.set(faceX + dir * 0.075, sillY + winH / 2, winZ);
       unit.add(glass);
-      addReflection(winZ, sillY, winH, winW);
-      for (let b = 0; b < 7; b++) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, 0.035), grilleMat);
-        bar.position.set(faceX + dir * 0.1, sillY + winH / 2, winZ - winW / 2 + (b + 0.5) * (winW / 7));
-        unit.add(bar);
-      }
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), plinthMat);
+      addLights(winZ, sillY, winH, winW);
+      addShish(winZ, sillY, winH, winW);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, winW + 0.16), stoneMat);
       sill.position.set(faceX + dir * 0.05, sillY, winZ);
       unit.add(sill);
       addInterior(winZ, sillY, winH, winW);
@@ -332,12 +361,82 @@ export function createShopfrontStrip(kit, opts = {}) {
       unit.add(vent);
     }
 
-    function addReflection(zc, y0, h, wdt) {
-      const r = new THREE.Mesh(new THREE.PlaneGeometry(wdt * 0.98, h * 0.98), reflMat);
-      r.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-      r.position.set(faceX + dir * 0.105, y0 + h / 2, zc);
-      unit.add(r);
-      reflections.push(r);
+    // Shish hadid: the steel grille over every ground-floor window. Five patterns, every bar of every
+    // grille on the strip in one instanced mesh, so the whole street's grilles cost one draw call.
+    function addShish(zc, y0, h, wdt) {
+      const pat = nextShish();
+      const x = faceX + dir * 0.125;
+      const col = grilleCol;
+      const bar = (y, z, sy, sz, rot) => shishParts.push({ x, y, z, sx: 0.022, sy, sz, rot: rot || 0, col });
+      const step = 0.13;
+      if (pat === 'bars' || pat === 'mesh' || pat === 'circle') {
+        const n = Math.max(2, Math.round(wdt / step));
+        for (let i = 0; i <= n; i++) bar(y0 + h / 2, zc - wdt / 2 + (wdt / n) * i, h, 0.022, 0);
+      }
+      if (pat === 'slats') {
+        const n = Math.max(2, Math.round(h / step));
+        for (let i = 0; i <= n; i++) bar(y0 + (h / n) * i, zc, 0.022, wdt, 0);
+      }
+      if (pat === 'mesh') {
+        const n = Math.max(2, Math.round(h / 0.22));
+        for (let i = 0; i <= n; i++) bar(y0 + (h / n) * i, zc, 0.018, wdt, 0);
+      }
+      if (pat === 'lattice') {
+        // a bar of length L at 45 degrees reaches L/2*0.707 sideways and upward, so the centres have
+        // to be pulled in or the grille hangs out of the opening and across the pavement
+        const L = Math.hypot(wdt, h) * 0.92;
+        const reach = L * 0.5 * Math.SQRT1_2;
+        const half = Math.min(wdt / 2 - reach * 0.9, h / 2 - reach * 0.9);
+        if (half > 0.1) {
+          const n = Math.max(3, Math.round((half * 2) / 0.28));
+          for (let i = 0; i < n; i++) {
+            const t = -half + (2 * half) * (i / (n - 1));
+            bar(y0 + h / 2, zc + t, 0.018, L, Math.PI / 4);
+            bar(y0 + h / 2, zc + t, 0.018, L, -Math.PI / 4);
+          }
+        } else {
+          const n = Math.max(2, Math.round(wdt / 0.13));
+          for (let i = 0; i <= n; i++) bar(y0 + h / 2, zc - wdt / 2 + (wdt / n) * i, h, 0.022, 0);
+        }
+      }
+      if (pat === 'circle') {
+        // a ring in the middle of the window, plus the vertical bars
+        const r = Math.min(wdt, h) * 0.22;
+        const seg = 16;
+        for (let i = 0; i < seg; i++) {
+          const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
+          const z0 = Math.cos(a0) * r, y1 = Math.sin(a0) * r, z1 = Math.cos(a1) * r, y2 = Math.sin(a1) * r;
+          shishParts.push({
+            x, y: y0 + h / 2 + (y1 + y2) / 2, z: zc + (z0 + z1) / 2,
+            sx: 0.022, sy: 0.022, sz: Math.hypot(z1 - z0, y2 - y1), rot: Math.atan2(y2 - y1, z1 - z0), col,
+          });
+        }
+      }
+      // a flat frame round the grille, so it reads as a made object and not floating bars
+      for (const yy of [y0 + 0.02, y0 + h - 0.02]) bar(yy, zc, 0.04, wdt, 0);
+    }
+
+    // A front is divided into lights: a frame round the opening, vertical mullions, and a transom
+    // over the door end. One 3 m sheet reads as a painted wall however good the glass is.
+    // Collected into one instanced mesh per strip: a divided front is six bars, and six meshes per
+    // shopfront is a draw-call bill nobody wants at 417 and climbing.
+    function addLights(zc, y0, h, wdt) {
+      const n = wdt > 1.9 ? 3 : 2;
+      const fr = 0.05;
+      // galvanised or painted metal, never the wall paint: a white mullion reads as plastic
+      const col = trimMat.color.clone().lerp(new THREE.Color('#7b7d7a'), 0.55).multiplyScalar(0.92);
+      const fx = faceX + dir * 0.09;
+      for (const yy of [y0 - fr / 2, y0 + h + fr / 2]) {
+        frameParts.push({ x: fx, y: yy, z: zc, sx: 0.1, sy: fr, sz: wdt + 2 * fr, col });
+      }
+      for (const dz of [-wdt / 2 - fr / 2, wdt / 2 + fr / 2]) {
+        frameParts.push({ x: fx, y: y0 + h / 2, z: zc + dz, sx: 0.1, sy: h + 2 * fr, sz: fr, col });
+      }
+      for (let i = 1; i < n; i++) {
+        frameParts.push({ x: faceX + dir * 0.088, y: y0 + h / 2, z: zc - wdt / 2 + (wdt / n) * i, sx: 0.09, sy: h, sz: 0.055, col });
+      }
+      // transom, at two-thirds height: the line the eye expects over a shop window
+      frameParts.push({ x: faceX + dir * 0.088, y: y0 + h * 0.66, z: zc, sx: 0.09, sy: 0.06, sz: wdt, col });
     }
 
     function addInterior(zc, y0, h, wdt) {
@@ -353,7 +452,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       back.position.set(faceX - dir * roomD, y0 + h / 2, zc);
       unit.add(back);
       interiors.push(mat);
-      const roomDark = new THREE.MeshStandardMaterial({ color: 0x27251f, roughness: 0.97, metalness: 0 });
+      const roomDark = new THREE.MeshStandardMaterial({ color: 0x3a352d, roughness: 0.97, metalness: 0 });
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(roomD, wdt), roomDark);
       fl.rotation.x = -Math.PI / 2;
       fl.position.set(faceX - dir * roomD / 2, y0 + 0.01, zc);
@@ -476,7 +575,7 @@ export function createShopfrontStrip(kit, opts = {}) {
   const riserGeo = new THREE.BoxGeometry(1, 1, 1);
   const riserFinishMat = {
     boards: new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }),
-    tile: new THREE.MeshStandardMaterial({ map: T.tiles, roughness: 0.55, metalness: 0.05 }),
+    tile: new THREE.MeshStandardMaterial({ map: T.tilesNeutral, roughness: 0.74, metalness: 0.03 }),
     plaster: new THREE.MeshStandardMaterial({ map: T.plaster, roughness: 0.95, metalness: 0 }),
     timber: new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }),
     metal: new THREE.MeshStandardMaterial({ map: T.shutter, roughness: 0.7, metalness: 0.35 }),
@@ -523,16 +622,71 @@ export function createShopfrontStrip(kit, opts = {}) {
     group.add(im);
   }
 
+  // ---- window and door light frames: one instanced mesh for the whole strip
+  if (frameParts.length) {
+    const fm = new THREE.InstancedMesh(riserGeo, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.45 }), frameParts.length);
+    frameParts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.updateMatrix();
+      fm.setMatrixAt(i, dummy.matrix);
+      fm.setColorAt(i, p.col);
+    });
+    fm.instanceMatrix.needsUpdate = true;
+    if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
+    fm.castShadow = true;
+    fm.name = 'light-frames';
+    group.add(fm);
+  }
+
+  // ---- shish hadid and shutter parts, one instanced mesh each for the whole strip
+  if (shishParts.length) {
+    const gm2 = new THREE.InstancedMesh(riserGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.7 }), shishParts.length);
+    shishParts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(p.rot, 0, 0);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.updateMatrix();
+      gm2.setMatrixAt(i, dummy.matrix);
+      gm2.setColorAt(i, p.col);
+    });
+    gm2.instanceMatrix.needsUpdate = true;
+    if (gm2.instanceColor) gm2.instanceColor.needsUpdate = true;
+    gm2.castShadow = true;
+    gm2.name = 'shish-hadid';
+    group.add(gm2);
+  }
+  if (shutterParts.length) {
+    const sm = new THREE.InstancedMesh(riserGeo, new THREE.MeshStandardMaterial({ map: T.shutter, roughness: 0.72, metalness: 0.35 }), shutterParts.length);
+    shutterParts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.updateMatrix();
+      sm.setMatrixAt(i, dummy.matrix);
+      sm.setColorAt(i, p.col);
+    });
+    sm.instanceMatrix.needsUpdate = true;
+    if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
+    sm.castShadow = true;
+    sm.name = 'shutter-parts';
+    group.add(sm);
+  }
+
+  group.userData.glassMat = glassMat;
+  group.userData.zc = (z0 + z1) / 2;
   group.userData.side = side;
   group.userData.units = unitInfo;
   group.userData.setLampLevel = (v) => {
     for (const m of signs) m.emissiveIntensity = 0.12 + v * 1.5;
-    for (const m of interiors) m.emissiveIntensity = 0.16 + v * 1.05;   // glass is see-through now, so less glow
+    for (const m of interiors) m.emissiveIntensity = 0.34 + v * 0.92;   // a dim room by day, never a void
     for (const l of interiorLights) l.intensity = 0.9 + v * 5.0;
-    // At noon you are looking into a room, not out of one: the pane has to sit darker than the sky
-    // behind it, so the reflection is weakest at midday and the glass is at its most opaque.
-    glassMat.opacity = 0.88 - v * 0.46;
-    for (const r of reflections) r.material.opacity = 0.11 + v * 0.15;
+    // The Fresnel reflection comes from the sky environment and needs no per-frame number. What the
+    // lamps change is how much of the interior shows through: less glass, more room, as night falls.
+    glassMat.opacity = 0.46 - v * 0.16;
+    // a baked daylight street should not stay bright at night: the reflection fades as the lamps come up
+    glassMat.envMapIntensity = 2.6 * (1 - 0.85 * v);
     spillMat.opacity = v * 0.45;
   };
   return group;

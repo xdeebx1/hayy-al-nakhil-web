@@ -1,102 +1,68 @@
 {
   "name": "Nakhil street facade palette",
-  "version": 1,
-  "for": "building geometry owned by the lead",
-  "units": "metres, same axes as the ground kit",
+  "version": 2,
+  "for": "building geometry owned by the lead (extruded footprints, arbitrary angles)",
+  "units": "metres, world axes; no assumption about a street corridor",
+  "change_from_v1": "the wall plane at |x| = 7.00 is gone. That was my street module's number, not a footprint's. A face is now any planar polygon at any angle: give a point, a normal and up, and the palette works on it.",
   "expects_from_building_geometry": {
-    "wall_plane": "one vertical plane per building face at |x| = 7.00 (kit.lines.walkOuterX), plinth top at y = 0.18",
-    "wall_pieces": "each building's wall as a box at least 0.2 m thick, so a wall material has a side to sit on",
-    "openings": "each opening as a rectangle in world space: z0, z1, sill_y, head_y. The palette builds the window or door inside that rectangle and never changes it",
-    "material_slots": "one material slot per building face, so the tint can be set per building without cloning the texture",
-    "sign_line": "the shopfront sign band sits at y 3.22-4.13; nothing in this palette is drawn above head_y = 3.1 except the upper-floor windows",
-    "no_uv_work": "textures are world-scaled by the palette; the building geometry does not need to author UVs, but it must be flat-shaded per face"
+    "face": "each building face as a planar polygon: one point on the plane, its outward normal, up = +Y. Arbitrary position and orientation; the palette builds in the face's own u (horizontal along the face) and v (up) coordinates and transforms into world.",
+    "thickness": "each wall at least 0.2 m thick, so a wall material has a side face",
+    "openings": "each opening as a rectangle in the face's own coordinates: u0, u1, v0, v1. The palette builds the window, grille, shutter or door inside that rectangle and never moves it",
+    "material_slots": "one material slot per face, so a tint can be set per building without cloning a texture",
+    "flat_shading": "flat shaded faces; textures are world-scaled by the palette, so no UV authoring",
+    "ground_floor_band": "the palette owns v from 0.18 (plinth top) to 3.10 (under the sign band) on every face it is given. Do not build fronts into the walls; hand me the opening rectangles.",
+    "sign_line": "the sign band is at v 3.22 to 4.13 and is already fitted",
+    "no_roof_requirement": "if a building has no roof deck data, tanks and dishes fall back to the top of the massing volume, inset from the parapet, and the dish to the street corner. Those fallback positions are mine, not yours, and they are labelled as such."
   },
   "wall_materials": [
-    {
-      "id": "plaster",
-      "texture": "textures/_plaster_ref_512.png",
-      "uv_scale_m": 2.4,
-      "roughness": 0.94,
-      "metalness": 0.0,
-      "tint_range": ["#c3b79c", "#d3cdbf", "#b3a58c", "#9a8a5e"],
-      "notes": "the common case; tint range keeps a row of buildings from reading as one wall"
-    },
-    {
-      "id": "concrete",
-      "texture": "textures/concrete_512.png",
-      "normal": "textures/concrete_normal_512.png",
-      "uv_scale_m": 2.0,
-      "roughness": 0.95,
-      "metalness": 0.0,
-      "tint_range": ["#a39d92", "#8f8a80", "#b0a99c"],
-      "notes": "flat and grey; use for the plainer units between decorated ones"
-    },
-    {
-      "id": "stone",
-      "texture": "textures/_sandstone_ref_512.png",
-      "uv_scale_m": 1.8,
-      "roughness": 0.96,
-      "metalness": 0.0,
-      "tint_range": ["#b3a695", "#a2937f", "#c0b2a0"],
-      "notes": "the sandstone band that reads as the older part of the street"
-    },
-    {
-      "id": "tiles",
-      "texture": "textures/tiles_glazed_512.png",
-      "uv_scale_m": 1.1,
-      "roughness": 0.55,
-      "metalness": 0.05,
+    { "id": "plaster", "texture": "_plaster_ref_512.png", "uv_scale_m": 2.4, "roughness": 0.94, "metalness": 0.0,
+      "tint_range": ["#c3b79c", "#d3cdbf", "#b3a58c", "#9a8a5e"], "notes": "the common case" },
+    { "id": "concrete", "texture": "concrete_512.png", "normal": "concrete_normal_512.png", "uv_scale_m": 2.0, "roughness": 0.95, "metalness": 0.0,
+      "tint_range": ["#a39d92", "#8f8a80", "#b0a99c"] },
+    { "id": "stone", "texture": "_sandstone_ref_512.png", "uv_scale_m": 1.8, "roughness": 0.96, "metalness": 0.0,
+      "tint_range": ["#b3a695", "#a2937f", "#c0b2a0"] },
+    { "id": "tiles", "texture": "tiles_neutral_512.png", "uv_scale_m": 1.1, "roughness": 0.62, "metalness": 0.03,
       "tint_range": ["#6f7a72", "#5f6b57", "#7c5b4e", "#4c4e50"],
-      "notes": "glazed tile, the only wall with a sheen; keep it to a few units or it reads as a bathroom"
-    }
+      "notes": "glazed tile, the only wall with a sheen. Use tiles_neutral, not tiles_glazed: the glazed tile texture is green (it averages 85,108,99) and no tint could pull it out." }
   ],
   "grime_band": {
-    "what": "a darker, matte band at the base of every wall, fading up",
-    "texture": "textures/grime_256.png",
-    "height_m": 0.9,
-    "fade": "opaque at the base, gone by height_m",
-    "opacity": 0.55,
-    "also_on": "the plinth (y 0.18 to 0.40) and under every sill and bracket",
-    "why": "a wall that is the same colour at the pavement as at the parapet is the clearest sign of a set"
+    "what": "a darker matte band at the base of every face, projected by world Y so it works at any angle",
+    "texture": "grime_256.png", "height_m": 0.9, "opacity": 0.55,
+    "also_on": "the plinth, and under every sill and bracket"
+  },
+  "plinth": {
+    "what": "ceramic tile at a 20 cm module, its own material, from v 0.18 to v 1.02",
+    "module_m": 0.2,
+    "status": "20 cm square is the standard for this project. Say now if you already have a module and one of us changes."
   },
   "window_types": [
-    {
-      "id": "shop_glass",
-      "module": "opening 1.10-2.60 m wide, 1.15-2.15 m high, sill 1.02-1.37 m",
-      "builds": "a 5 cm tinted pane set 7.5 cm proud of the wall, a stone sill, a trim head, a 1.8 m room behind it and a sky-to-street reflection gradient on the pane",
-      "interior": "required: the palette supplies a 1.8 m room box with a back wall, floor, ceiling and a shelf line, because glass with nothing behind it is a black hole at night"
-    },
-    {
-      "id": "shop_grille",
-      "module": "same opening as shop_glass",
-      "builds": "the same glass and interior, plus seven steel bars at 10 cm centres in front"
-    },
-    {
-      "id": "shop_shutter",
-      "module": "same opening as shop_glass",
-      "builds": "a rolled steel shutter filling the opening plus a housing box above it; no interior"
-    },
-    {
-      "id": "shop_closed",
-      "module": "same opening as shop_glass",
-      "builds": "no glazing; a vent block high in the wall instead"
-    },
-    {
-      "id": "shop_door",
-      "module": "opening 0.95-1.35 m wide, 2.05-2.30 m high, sill at pavement",
-      "builds": "either a closed leaf (timber or steel, with a knob) or a 1.4 m room behind the opening with a floor, ceiling, side walls and one dim lamp"
-    },
-    {
-      "id": "upper_sash",
-      "module": "any rectangle the building geometry supplies",
-      "builds": "a recessed frame, a two-light sash with a central mullion, a stone sill and a grime band under it",
-      "status": "specified here, not yet built in src/shopfront.js: it belongs to the upper floors, which are the lead's geometry"
-    }
+    { "id": "shop_glass", "module": "opening 1.10-2.60 m wide, 1.15-2.15 m high, sill 1.02-1.37 m",
+      "builds": "a divided front: frame, mullions, transom, a dielectric pane with a Fresnel reflection of a baked street cube map, and a 1.8 m room behind it",
+      "interior": "required: glass with nothing behind it is a black hole at night" },
+    { "id": "shish_hadid", "module": "fits any opening the face supplies",
+      "builds": "the steel window grille, on every ground-floor window. Five patterns, straight vertical bars by far the commonest; one instanced mesh per strip for the whole street",
+      "status": "built and shipping" },
+    { "id": "shop_shutter", "module": "same opening as shop_glass",
+      "builds": "steel roller shutter, part up or fully down, with the housing box visible above the opening and a guide rail each side. Instanced",
+      "status": "built and shipping" },
+    { "id": "shop_door", "module": "opening 0.95-1.35 m wide, 2.05-2.30 m high, sill at pavement",
+      "builds": "either a closed leaf (timber or steel, with a knob) or a 1.4 m room behind the opening with one dim lamp" },
+    { "id": "upper_sash", "module": "any rectangle the face supplies",
+      "builds": "a recessed frame, a two-light sash, a stone sill and a grime band under it",
+      "status": "specified, not built: it is upper-floor geometry and that is yours. Ask and I build it against your opening rectangles." }
+  ],
+  "upper_floor_elements_owned_by_the_lead": [
+    { "id": "roof_tanks", "needs": "roof deck plane and height per building; fallback to the massing top if absent" },
+    { "id": "satellite_dishes", "needs": "roof, or a balcony edge; fallback to the street corner of the roof" },
+    { "id": "unfinished_top_floor", "needs": "column grid and slab edge; the exposed brick material and the rebar stubs are mine to supply on request" },
+    { "id": "balconies", "needs": "balcony slab rectangles; the steel railing and the laundry are mine to supply on request" },
+    { "id": "laundry", "needs": "balcony rectangles" }
   ],
   "rules": [
     "every opening shows something: a room, a shutter, or a closed door. Never a black rectangle",
-    "no wall is one flat tint across a whole building; vary per building within the range above",
+    "no wall is one flat tint across a whole building; vary per building within the range",
     "the grime band is not optional and it is never black",
-    "nothing is drawn above the sign line except upper-floor windows"
+    "nothing from this palette above v = 3.10 except upper-floor windows",
+    "angles are welcome: nothing in this palette assumes two parallel facades or a straight street"
   ]
 }

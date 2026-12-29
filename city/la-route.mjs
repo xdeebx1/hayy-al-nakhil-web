@@ -280,6 +280,13 @@ async function main() {
     roadMesh.frustumCulled = false;
     scene.add(roadMesh);
     window.__roadTris = roadPos.length / 9;
+    rg.computeBoundingBox();
+    const RB = rg.boundingBox;
+    window.__roadBox = RB ? [RB.min.x, RB.min.y, RB.min.z, RB.max.x, RB.max.y, RB.max.z].map((v) => Math.round(v)).join(',') : 'none';
+    let __nan = 0;
+    for (let i = 0; i < roadPos.length; i++) if (!Number.isFinite(roadPos[i])) __nan++;
+    window.__roadNan = __nan;
+    if (q.get('debug') === 'roads') { roadMat.color.set(0xff0000); roadMat.depthTest = false; roadMat.depthWrite = false; roadMesh.renderOrder = 999; }
 
     if (q.get('top') === '1') {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
@@ -337,7 +344,7 @@ async function main() {
       camera.rotation.set(pitch, yaw, 0);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud(buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' مثلث طريق · ارتفاع ' + Math.round(localElev) + 'م' +
+      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' مثلث طريق · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

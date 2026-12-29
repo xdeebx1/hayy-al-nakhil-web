@@ -490,18 +490,21 @@ async function main() {
     }
     // ثلاث عائلات لونية، وكل مبنى يأخذ ظلاً مختلفاً داخلها، مع خامة جدار حقيقية
     // (خريطة لون + نتوء + خشونة) بدل اللون المسطح.
-    const colors = [0xf2e8d6, 0xf4eae0, 0xece2ce, 0xe6dfd0];
+    // ألوان دافئة: الوجه في الظل يستنشق سما زرقاء، فالألبيدو المحايد يقرأ أزرق
+    const colors = [0xe6cfa6, 0xefd8ca, 0xdcc096, 0xd6c6a8];
     const wallSets = [
-      setTile(pbr('Plaster001'), 0.25, 2.0),
+      setTile(pbr('WallPlaster'), 0.25, 2.0),
       setTile(pbr('Bricks023'), 0.25, 1.8),
-      setTile(pbr('Concrete034'), 0.25, 2.6),
-      setTile(pbr('Concrete048'), 0.25, 3.2),
+      setTile(pbr('WallConcA'), 0.25, 2.6),
+      setTile(pbr('WallConcB'), 0.25, 3.2),
     ];
     const wallMats = wallSets.map((s2) => new THREE.MeshStandardMaterial({
       map: s2.map, normalMap: s2.normalMap, roughnessMap: s2.roughnessMap,
-      normalScale: new THREE.Vector2(1.35, 1.35),
-      vertexColors: true, roughness: 1.0, metalness: 0, flatShading: false, envMapIntensity: 0.16,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      vertexColors: true, roughness: 1.0, metalness: 0, flatShading: false, envMapIntensity: 0.08,
     }));
+    const __wq = new URLSearchParams(location.search).get('wall');
+    if (__wq === 'flat') { for (const m of wallMats) { m.map = null; m.normalMap = null; m.roughnessMap = null; m.envMapIntensity = 0; m.color.set(0xff00ff); m.vertexColors = false; m.needsUpdate = true; } }
     buckets.forEach((geos, i) => {
       if (!geos.length) return;
       let n = 0;

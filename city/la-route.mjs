@@ -1,5 +1,6 @@
 // لوس أنجلوس الحقيقية: بصمات بارتفاعات مقيسة وشبكة شوارع بعرضها الحقيقي.
 import * as THREE from 'three';
+import { createGroundKit } from '../ground/src/kit.js';
 
 const root = document.getElementById('la-root');
 const hud = document.getElementById('la-hud');
@@ -208,11 +209,22 @@ async function main() {
     renderer.setPixelRatio(1);
     renderer.setSize(innerWidth, innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.98;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     root.appendChild(renderer.domElement);
+    // نكتشف الكرت البرمجي قبل إنشاء عدة الأرض: العدة تولّد PMREM في مُنشئها
+    const __gl = renderer.getContext();
+    const __dbg = __gl.getExtension('WEBGL_debug_renderer_info');
+    const gpuName = __dbg ? String(__gl.getParameter(__dbg.UNMASKED_RENDERER_WEBGL)) : '';
+    const SOFTWARE_GL = /swiftshader|software|llvmpipe/i.test(gpuName);
+    window.__softGL = SOFTWARE_GL;
+    window.__gpu = gpuName.slice(0, 40) + (SOFTWARE_GL ? ' (soft)' : '');
 
+    const LIGHT_FALLBACK = 0xcddbe8;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xbcd0dd);
-    scene.fog = new THREE.Fog(0xc6d4dc, 900, 6000);
+    scene.background = new THREE.Color(0xcddbe8);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 12000);
     camera.rotation.order = 'YXZ';
     if (typeof __spawn !== 'undefined') {
@@ -220,10 +232,18 @@ async function main() {
       camera.rotation.set(0.0, __spawn.dir, 0);
     }
 
-    scene.add(new THREE.HemisphereLight(0xd8e6ee, 0xb9a888, 1.5));
-    const sun = new THREE.DirectionalLight(0xfff3e2, 2.5);
-    sun.position.set(-600, 900, 500);
-    scene.add(sun);
+    // الضوء والسماء والضباب من عدة الأرض (patch 30): شمس كانون أول في لوس أنجلوس
+    const SPAWN_W = 14.7;          // عرض الشارع المقيس عند نقطة الوقوف
+    const kit = createGroundKit({
+      scene, renderer, basePath: '../ground/textures',
+      length: 160, roadWidth: SPAWN_W, walkWidth: 2.4, sidewalk: 'concrete',
+    });
+    if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(512, 512);
+    kit.setTimeOfDay(12.4);
+    const kitGround = kit.group.getObjectByName('ground');
+    if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
+    kit.group.position.set(SPAWN[0], HF.at(SPAWN[0], SPAWN[1]), SPAWN[1]);
+    kit.group.rotation.y = dir;
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
@@ -245,6 +265,7 @@ async function main() {
     tg.setIndex(tidx);
     tg.computeVertexNormals();
     const ground = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1, flatShading: false }));
+    ground.receiveShadow = true;
     scene.add(ground);
 
     // مباني: نمرّر مرة واحدة، ونجمّع في ثلاث فئات ارتفاع
@@ -273,39 +294,140 @@ async function main() {
       const merged = new THREE.BufferGeometry();
       merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       merged.computeVertexNormals();
-      scene.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.95, flatShading: true })));
+      const bm = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: colors[i], roughness: 0.95, flatShading: true }));
+      bm.castShadow = true;
+      bm.receiveShadow = true;
+      scene.add(bm);
     });
 
-    // شوارع: شرائط بعرضها الحقيقي
-    const roadPos = [];
-    let measuredW = 0;
+    // ------------------------------------------------------------------ طرق وأرصفة
+    const texLoader = new THREE.TextureLoader();
+    const loadTex = (f, srgb) => {
+      const t = texLoader.load('../ground/textures/' + f);   // نسخ عدة الأرض نفسها، مش بديل عنها
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+      return t;
+    };
+    const TEX = {
+      asphalt: loadTex('asphalt_albedo_1024.png', true),
+      asphaltN: loadTex('asphalt_normal_1024.png', false),
+      asphaltR: loadTex('asphalt_rough_1024.png', false),
+      concrete: loadTex('concrete_512.png', true),
+      concreteN: loadTex('concrete_normal_512.png', false),
+      paver: loadTex('paver_grain_256.png', true),
+    };
+    const KERB_H = 0.16, KERB_W = 0.15, WALK_W = 2.4;   // من عدة الأرض: 0.16 / 0.15، والرصيف 2.4 م
+    const ASPHALT_M = 7.0;        // metres per asphalt texture tile
+    const KERB_M = 1.2, WALK_M = 1.40;   // 1.40 m = بلاطة الرصيف
+
+    const roadPos = [], roadUv = [];
+    const kerbPos = [], kerbUv = [];
+    const walkPos = [], walkUv = [];
+    const DETAIL_R = 520;         // أرصفة وبردورات في نصف قطر حول نقطة الوقوف
+    let measuredW = 0, detailedEdges = 0;
+
     for (let ei = 0; ei < edges.length; ei++) {
       const e = edges[ei];
       const mw = widths && widths[ei] > 0 ? widths[ei] : 0;
       if (mw) measuredW++;
-      const w = Math.max(2, mw || e.w);
+      const half = Math.max(2, mw || e.w) / 2;
       for (let i = 0; i < e.idx.length - 1; i++) {
         const a = e.idx[i] * 2, b = e.idx[i + 1] * 2;
         const ax = nodes[a], az = nodes[a + 1], bx = nodes[b], bz = nodes[b + 1];
         const dx = bx - ax, dz = bz - az;
         const len = Math.hypot(dx, dz) || 1;
-        const nx = (-dz / len) * w / 2, nz = (dx / len) * w / 2;
-        const ay = HF.at(ax, az) + 0.35, by = HF.at(bx, bz) + 0.35;
-        roadPos.push(ax + nx, ay, az + nz, ax - nx, ay, az - nz, bx + nx, by, bz + nz);
-        roadPos.push(ax - nx, ay, az - nz, bx - nx, by, bz - nz, bx + nx, by, bz + nz);
+        const ux = dx / len, uz = dz / len;
+        const nx2 = -uz, nz2 = ux;
+        const ay = HF.at(ax, az), by = HF.at(bx, bz);
+        const vy0 = ay + 0.02, vy1 = by + 0.02;
+
+        // سطح الطريق
+        const lx = nx2 * half, lz = nz2 * half;
+        const u0 = -half / ASPHALT_M, u1 = half / ASPHALT_M, v1 = len / ASPHALT_M;
+        roadPos.push(ax + lx, vy0, az + lz, ax - lx, vy0, az - lz, bx + lx, vy1, bz + lz);
+        roadUv.push(u0, 0, u1, 0, u0, v1);
+        roadPos.push(ax - lx, vy0, az - lz, bx - lx, vy1, bz - lz, bx + lx, vy1, bz + lz);
+        roadUv.push(u1, 0, u1, v1, u0, v1);
+
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        const dSpawn = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
+        if (dSpawn < 62) continue;          // الشارع المجهّز من العدة يغطي هذا النطاق
+        if (dSpawn > DETAIL_R) continue;
+        detailedEdges++;
+
+        // بردرة + رصيف على كل جانب
+        for (const sg of [1, -1]) {
+          const ox = nx2 * half * sg, oz = nz2 * half * sg;
+          const kx = nx2 * KERB_W * sg, kz = nz2 * KERB_W * sg;
+          const wx = nx2 * (KERB_W + WALK_W) * sg, wz = nz2 * (KERB_W + WALK_W) * sg;
+          const p0x = ax + ox, p0z = az + oz, p1x = bx + ox, p1z = bz + oz;
+          const q0x = p0x + kx, q0z = p0z + kz, q1x = p1x + kx, q1z = p1z + kz;
+          const r0x = p0x + wx, r0z = p0z + wz, r1x = p1x + wx, r1z = p1z + wz;
+          const yTop0 = vy0 + KERB_H, yTop1 = vy1 + KERB_H;
+          const kv = len / KERB_M, kh = KERB_H / KERB_M;
+
+          // وجه البردرة
+          kerbPos.push(p0x, vy0, p0z, q0x, yTop0, q0z, p1x, vy1, p1z);
+          kerbUv.push(0, 0, 0, kh, kv, 0);
+          kerbPos.push(p1x, vy1, p1z, q0x, yTop0, q0z, q1x, yTop1, q1z);
+          kerbUv.push(kv, 0, 0, kh, kv, kh);
+          // وجه البردرة العلوي
+          kerbPos.push(q0x, yTop0, q0z, p0x, yTop0, p0z, q1x, yTop1, q1z);
+          kerbUv.push(0, 0, KERB_W / KERB_M, 0, 0, kv);
+          kerbPos.push(q1x, yTop1, q1z, p0x, yTop0, p0z, p1x, vy1, p1z);
+          kerbUv.push(0, kv, KERB_W / KERB_M, 0, KERB_W / KERB_M, kv);
+
+          // بلاط الرصيف 1.40 م
+          const wu = WALK_W / WALK_M, wv = len / WALK_M;
+          walkPos.push(q0x, yTop0, q0z, r0x, yTop0, r0z, q1x, yTop1, q1z);
+          walkUv.push(0, 0, wu, 0, 0, wv);
+          walkPos.push(q1x, yTop1, q1z, r0x, yTop0, r0z, r1x, yTop1, r1z);
+          walkUv.push(0, wv, wu, 0, wu, wv);
+        }
       }
     }
-    const rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
-    rg.computeVertexNormals();
-    const roadMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x4a4a4c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const roadMesh = new THREE.Mesh(rg, roadMat);
-    roadMesh.frustumCulled = false;
+
+    const mkMesh = (pos, uv, mat) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat);
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      return m;
+    };
+
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: TEX.asphalt, normalMap: TEX.asphaltN, roughnessMap: TEX.asphaltR,
+      color: 0xffffff, roughness: 1.0, metalness: 0, envMapIntensity: 0.35,
+      side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    });
+    TEX.asphaltN.repeat.set(1, 1);
+    const roadMesh = mkMesh(roadPos, roadUv, roadMat);
     scene.add(roadMesh);
+
+    const kerbMat = new THREE.MeshStandardMaterial({
+      map: TEX.concrete, normalMap: TEX.concreteN, color: 0xd8d3c9, roughness: 0.86, metalness: 0,
+      envMapIntensity: 0.5, side: THREE.DoubleSide,
+    });
+    scene.add(mkMesh(kerbPos, kerbUv, kerbMat));
+
+    // رصيف: خرسانة دافئة، مش باردة — الرمادي المزرق يقرأ بنفسجياً تحت سما بارد
+    const walkMat = new THREE.MeshStandardMaterial({
+      map: TEX.paver, color: 0xc9c0b2, roughness: 0.94, metalness: 0,
+      envMapIntensity: 0.3, side: THREE.DoubleSide,
+    });
+    scene.add(mkMesh(walkPos, walkUv, walkMat));
+
     window.__roadTris = roadPos.length / 9;
+    window.__kerbTris = kerbPos.length / 9;
+    window.__walkTris = walkPos.length / 9;
+    window.__detailedEdges = detailedEdges;
     window.__measuredW = measuredW;
-    rg.computeBoundingBox();
-    const RB = rg.boundingBox;
+    roadMesh.geometry.computeBoundingBox();
+    const RB = roadMesh.geometry.boundingBox;
     window.__roadBox = RB ? [RB.min.x, RB.min.y, RB.min.z, RB.max.x, RB.max.y, RB.max.z].map((v) => Math.round(v)).join(',') : 'none';
     let __nan = 0;
     for (let i = 0; i < roadPos.length; i++) if (!Number.isFinite(roadPos[i])) __nan++;
@@ -333,6 +455,7 @@ async function main() {
       return;
     }
 
+    kit.update(0, camera);
     const cv = renderer.domElement;
     const keys = {};
     let drag = null, yaw = camera.rotation.y, pitch = camera.rotation.x;
@@ -366,9 +489,10 @@ async function main() {
       camera.position.x += (-s * f + c * r) * sp * dt;
       camera.position.z += (-c * f - s * r) * sp * dt;
       camera.rotation.set(pitch, yaw, 0);
+      kit.update(dt, camera);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' مثلث طريق · ' + (window.__measuredW || 0) + ' عرض مقيس · ارتفاع ' + Math.round(localElev) + 'م' +
+      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

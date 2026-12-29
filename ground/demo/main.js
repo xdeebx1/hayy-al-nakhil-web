@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createGroundKit, TIME_PRESETS } from '../src/kit.js';
 import { createShopfrontStrip } from '../src/shopfront.js';
+import { loadSignTextures } from '../src/textures.js';
+import { createPropKit } from '../src/props.js';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -33,10 +35,16 @@ for (const s of [-1, 1]) {
 }
 scene.add(mass);
 
+// pavement props (street life)
+const props = createPropKit(kit, { seed: 9 });
+props.scatter({ z0: -95, z1: 95, seed: 7 });
+scene.add(props.group);
+
 // shopfront trim on both sides, sitting on the sidewalk outer edge
 const shops = [];
+const signTex = loadSignTextures();
 for (const side of [-1, 1]) {
-  const strip = createShopfrontStrip(kit, { side, z0: -104, z1: 104, faceInset: 0, plinthDepth: 1.7, seed: side > 0 ? 21 : 43 });
+  const strip = createShopfrontStrip(kit, { side, z0: -104, z1: 104, faceInset: 0, plinthDepth: 1.7, seed: side > 0 ? 21 : 43, signTextures: signTex });
   scene.add(strip);
   shops.push(strip);
 }

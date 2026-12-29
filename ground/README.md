@@ -122,3 +122,53 @@ carries a weave + fade texture. Grime sits on the plinth and under the signboard
 outer edge is at **|x| = 10.16 m** from the street centreline (`halfW + kerbWidth + walkWidth`). The
 plinth face is exactly there (`faceInset: 0`) and runs 1.7 m back, so lot surfacing should meet
 |x| = 10.16 m at y 0–0.18 and the buildings can sit anywhere from 10.16 m outward.
+
+## Street-life props (src/props.js, patch 5)
+
+`createPropKit(kit, { seed, textures })` -> `{ group, cafeSet, crates, produceStand, fridgeCabinet,
+sandwichBoard, binBags, acUnit, satelliteDish, utilityBox, hydrant, scatter }`.
+
+Every prop is built through `kit.onWalk(side, z, inset)` and turned with `kit.outward(side)`, so it sits
+flush on the pavement and faces the road. Nothing goes above the shopfront sign line.
+
+```js
+const props = createPropKit(kit, { seed: 11, textures: T });
+kit.group.add(props.group);
+props.scatter({ z0: -110, z1: 110, seed: 5 });      // spreads both sides every 7-13 m
+props.group.add(props.cafeSet(+1, 14.5, 0.95));      // or place one yourself
+```
+
+Cost: whole kit is 3.7 k triangles for 220 m of street (136 meshes, no instancing needed).
+Per prop: produce stand 360, bin bags 240, cafe set 232, satellite dish 192, hydrant 144, AC unit 84,
+fridge cabinet 60, crates 36, sandwich board 36, utility box 24.
+
+## Arabic sign plates (patch 5)
+
+Ten generated plates at `textures/signs/sign-01..10.png` (1024x150, RGBA-safe RGB):
+grocery, butcher, pharmacy, mobile shop, cafe, bakery, tailor, hardware, greengrocer, and a
+"مفتوح" open/closed plate. Names, phone numbers and the مفتوح plate are Arabic text drawn with
+Cairo / Lalezar / Rakkas / Reem Kufi / Marhey (SIL OFL) into canvas by `tools/signs.html`, captured by
+`tools/make_signs.mjs`:
+
+```
+node tools/make_signs.mjs      # writes textures/signs/*.png
+```
+
+Pass them to the shopfront strip as `signTextures` and each unit picks a plate for its face:
+
+```js
+createShopfrontStrip(kit, { side: -1, z0: -110, z1: 110, textures: T, signTextures: S })
+```
+
+`userData.setLampLevel(v)` on each strip drives sign emissive, interiors and interior point lights
+together, so signs light up at dusk and go dark at dawn with the lamps.
+
+## Patch 5 changes
+
+- Awning projection capped at 1.2 m, width capped at unit width - 0.7 m, leading valance added.
+- Awning heights now 2.86-3.38 m, sign plates 3.20-3.95 m, plate widths 1.5-3.2 m, so the run stops
+  reading as one level band.
+- Shop interiors: emissive plane 1 m behind glass, warm colour, shelf/counter silhouette, plus a dim
+  point light, only for units within 45 m of the camera.
+- Dusk palette cooled: purple horizon and haze, blue-grey fog and hemisphere so shadowed faces go
+  blue, warm sun kept only where it falls.

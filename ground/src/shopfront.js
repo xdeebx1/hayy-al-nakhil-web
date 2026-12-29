@@ -42,6 +42,7 @@ export function createShopfrontStrip(kit, opts = {}) {
     plinthDepth = 1.7,    // runs back under the building line
     seed = 11,
     textures,
+    signTextures = null,
   } = opts;
 
   const T = textures || kit.textures;
@@ -70,6 +71,9 @@ export function createShopfrontStrip(kit, opts = {}) {
     tiles: (c) => new THREE.MeshStandardMaterial({ map: T.tiles, color: c, roughness: 0.55, metalness: 0.05 }),
   };
   const signs = [];
+  const interiors = [];
+  const interiorLights = [];
+  let unitIndex = 0;
 
   let z = z0;
   while (z < z1) {
@@ -152,6 +156,7 @@ export function createShopfrontStrip(kit, opts = {}) {
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, winW + 0.16), trimMat);
       head.position.set(faceX + dir * 0.05, sillY + winH + 0.06, winZ);
       unit.add(head);
+      addInterior(winZ, sillY, winH, winW);
     } else if (front === 'shutter') {
       const sh = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH + 0.3, winW), shutterMat);
       sh.position.set(faceX + dir * 0.03, sillY + (winH + 0.3) / 2 - 0.1, winZ);
@@ -179,10 +184,29 @@ export function createShopfrontStrip(kit, opts = {}) {
       unit.add(vent);
     }
 
+    function addInterior(zc, y0, h, wdt) {
+      if (!T.interior) return;
+      const mat = new THREE.MeshStandardMaterial({
+        map: T.interior, emissive: new THREE.Color('#ffffff'), emissiveMap: T.interior,
+        emissiveIntensity: 0.45, color: 0x6b6154, roughness: 0.95, metalness: 0,
+      });
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(wdt, h), mat);
+      back.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      back.position.set(faceX + side * 1.0, y0 + h / 2, zc);
+      unit.add(back);
+      interiors.push(mat);
+      if (Math.abs(cz) < 45 && interiorLights.length < 8) {
+        const pl = new THREE.PointLight(0xffcf9a, 1.6, 6.5, 2);
+        pl.position.set(faceX + side * 0.55, y0 + h * 0.55, zc);
+        group.add(pl);
+        interiorLights.push(pl);
+      }
+    }
+
     // ---- awning: fabric (sagging) / straight metal canopy / none
     const awKind = rnd() < 0.5 ? 'fabric' : rnd() < 0.45 ? 'metal' : 'none';
-    const aw = w * (0.8 + rnd() * 0.18);
-    const proj = 1.05 + rnd() * 0.5;
+    const aw = Math.min(w - 0.7, w * (0.78 + rnd() * 0.16));
+    const proj = Math.min(1.2, 1.0 + rnd() * 0.3);
     if (awKind === 'fabric') {
       const canvasMat = new THREE.MeshStandardMaterial({ map: T.canvas, color: new THREE.Color(pick(CANVAS)), roughness: 0.97, metalness: 0, side: THREE.DoubleSide });
       const fabric = new THREE.Mesh(sagGeometry(aw, proj, 0.09 + rnd() * 0.06), canvasMat);
@@ -190,6 +214,11 @@ export function createShopfrontStrip(kit, opts = {}) {
       fabric.rotation.z = side * (0.16 + rnd() * 0.1);
       fabric.castShadow = true;
       unit.add(fabric);
+      // leading valance so the front edge reads as cloth
+      const val = new THREE.Mesh(new THREE.PlaneGeometry(aw, 0.15 + rnd() * 0.06), canvasMat);
+      val.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      val.position.set(faceX + dir * (proj + 0.07), 3.0 + rnd() * 0.2, cz);
+      unit.add(val);
       for (const dz of [-aw / 2 + 0.15, aw / 2 - 0.15]) {
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, proj, 6), metalMat);
         rod.rotation.z = Math.PI / 2;
@@ -215,6 +244,18 @@ export function createShopfrontStrip(kit, opts = {}) {
     sign.position.set(faceX + dir * 0.07, signY, cz);
     sign.rotation.z = side * 0.05;
     unit.add(sign);
+    if (signTextures && signTextures.length) {
+      const tex = signTextures[unitIndex % signTextures.length];
+      const faceMat = new THREE.MeshStandardMaterial({
+        map: tex, roughness: 0.82, metalness: 0.0,
+        emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.0,
+      });
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(signW * 0.97, 0.42), faceMat);
+      face.rotation.y = -side * Math.PI / 2;
+      face.position.set(faceX + dir * 0.108, signY, cz);
+      unit.add(face);
+      signs.push(faceMat);
+    }
     for (const [dy, h, isVert] of [[0.28, 0.06, false], [-0.28, 0.06, false]]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, h, signW + 0.12), trimMat);
       rail.position.set(faceX + dir * 0.055, signY + dy, cz);
@@ -224,7 +265,7 @@ export function createShopfrontStrip(kit, opts = {}) {
     signGrime.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
     signGrime.position.set(faceX + dir * 0.004, signY - 0.5, cz);
     unit.add(signGrime);
-    signs.push(signMat);
+    unitIndex++;
 
     // downpipe
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, wallH - 0.3, 6), metalMat);
@@ -235,6 +276,10 @@ export function createShopfrontStrip(kit, opts = {}) {
     z += w + 0.1 + rnd() * 0.22;
   }
 
-  group.userData.setLampLevel = (v) => { for (const m of signs) m.emissiveIntensity = v * 1.3; };
+  group.userData.setLampLevel = (v) => {
+    for (const m of signs) m.emissiveIntensity = 0.12 + v * 1.5;
+    for (const m of interiors) m.emissiveIntensity = 0.35 + v * 1.3;
+    for (const l of interiorLights) l.intensity = 1.2 + v * 7;
+  };
   return group;
 }

@@ -227,4 +227,21 @@ fade=0.86+0.20*norm(seamless_noise(S,((3,1.0),(9,0.5),(40,0.25))))
 v=weave*fade
 cv=np.dstack([v*1.0,v*0.985,v*0.96])
 Image.fromarray((np.clip(cv,0,1)*255).astype(np.uint8),'RGB').save(T+'/canvas_512.png')
+
+# ---------- shop interior seen through glass ----------
+W,H=512,384
+img=np.zeros((H,W,3),np.float32)
+yy=np.linspace(0,1,H)[:,None]
+img[...,0]=0.34-0.12*yy; img[...,1]=0.25-0.10*yy; img[...,2]=0.17-0.07*yy
+im=Image.fromarray((np.clip(img,0,1)*255).astype(np.uint8),'RGB'); dr=ImageDraw.Draw(im)
+for row in range(3):                       # shelf silhouettes
+    y=90+row*70
+    dr.rectangle([20,y,W-20,y+10], fill=(38,30,22))
+    for k in range(9):
+        x=30+k*52
+        dr.rectangle([x,y-26,x+34,y], fill=(58,46,32))
+dr.rectangle([0,300,W,384], fill=(46,36,26))   # counter
+dr.rectangle([300,230,420,300], fill=(30,24,18))
+im=im.filter(ImageFilter.GaussianBlur(2.2))
+im.save(T+'/interior_512.png')
 print('all textures written:', sorted(os.listdir(T)))

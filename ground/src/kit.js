@@ -20,7 +20,7 @@ const KEYS = [
   { h: 0,    sunEl: 42, sunAz: 210, sun: '#93a9d6', power: 0.22, zenith: '#04070e', horizon: '#0c1524', haze: '#152238', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0a101c', fogD: 0.0072, hemiSky: '#18223a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.30, lamps: 1 },
   { h: 5.2,  sunEl: 2,  sunAz: 95,  sun: '#ff8a4c', power: 0.55, zenith: '#1b2a4d', horizon: '#7d5f5a', haze: '#c08a68', hazeAmount: 0.80, cloud: 0.35, night: 0.55, fog: '#6b5a52', fogD: 0.0085, hemiSky: '#3d4a63', hemiGround: '#241d18', hemi: 0.35, exposure: 1.25, lamps: 0.55 },
   { h: 7.0,  sunEl: 16, sunAz: 102, sun: '#ffd2a1', power: 1.55, zenith: '#3d6aa8', horizon: '#e0cdb8', haze: '#e8d8c4', hazeAmount: 0.75, cloud: 0.30, night: 0.0, fog: '#cbbfae', fogD: 0.0060, hemiSky: '#bfbbb0', hemiGround: '#7d7361', hemi: 0.55, exposure: 1.05, lamps: 0.0 },
-  { h: 12.0, sunEl: 34, sunAz: 236, sun: '#fff2dc', power: 3.35, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#e6e3dc', hazeAmount: 1.0, cloud: 0.95, night: 0.0, fog: '#d8d7d2', fogD: 0.0062, hemiSky: '#cbc7bd', hemiGround: '#928778', hemi: 0.60, exposure: 0.96, lamps: 0.0 },
+  { h: 12.0, sunEl: 34, sunAz: 236, sun: '#fff2dc', power: 3.35, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#ddd6c6', hazeAmount: 1.0, cloud: 0.95, night: 0.0, fog: '#cfc7b6', fogD: 0.0058, hemiSky: '#cbc7bd', hemiGround: '#928778', hemi: 0.60, exposure: 0.96, lamps: 0.0 },
   { h: 16.0, sunEl: 19, sunAz: 236, sun: '#ffdfb4', power: 2.25, zenith: '#3a70bb', horizon: '#d9d3c6', haze: '#e9dfcd', hazeAmount: 0.92, cloud: 0.40, night: 0.0, fog: '#d6cebd', fogD: 0.0058, hemiSky: '#c8c5bb', hemiGround: '#8c8270', hemi: 0.55, exposure: 0.98, lamps: 0.0 },
   { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#1d3252', horizon: '#b89490', haze: '#9e9a9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
   { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#0f1b2c', horizon: '#4c525f', haze: '#555a63', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
@@ -822,7 +822,7 @@ export function createGroundKit(opts = {}) {
   function update(dt, camera) {
     if (camera) {
       sun.position.copy(camera.position).addScaledVector(state.sunDir, 150);
-      // الشبكة على ارتفاع ~١٠٠ م: هدف الظل لازم يمشي مع ارتفاع الكاميرا وإلا الصندوق يقع تحت الأرض
+      // الشبكة على ارتفاع ~١٠٠ م: هدف الظل لازم يمشي مع ارتفاع الكاميرا
       sun.target.position.set(camera.position.x, camera.position.y, camera.position.z);
       sun.target.updateMatrixWorld();
       sky.mesh.position.set(camera.position.x, 0, camera.position.z);

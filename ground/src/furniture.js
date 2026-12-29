@@ -31,6 +31,11 @@ function mats() {
   MAT.dump = new THREE.MeshStandardMaterial({ color: 0x2f4a3a, roughness: 0.75, metalness: 0.25 });
   MAT.wire = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.9, metalness: 0.1 });
   MAT.concrete = new THREE.MeshStandardMaterial({ color: 0x9c9a92, roughness: 0.95, metalness: 0 });
+  MAT.meterBody = new THREE.MeshStandardMaterial({ color: 0x565c5e, roughness: 0.48, metalness: 0.45 });
+  MAT.bezel = new THREE.MeshStandardMaterial({ color: 0x2f3334, roughness: 0.6, metalness: 0.3 });
+  MAT.screen = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.25, metalness: 0.1, emissive: 0x2f4a35, emissiveIntensity: 0.55 });
+  MAT.slot = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.8, metalness: 0.2 });
+  MAT.sticker = new THREE.MeshStandardMaterial({ color: 0xd8d3c2, roughness: 0.85, metalness: 0 });
   return MAT;
 }
 
@@ -41,22 +46,85 @@ export function parkingMeter(kit, { side = 1, z = 0, inset = 0.55 } = {}) {
   g.name = 'parking-meter';
   const p = kit.onWalk(side, z, inset);
   const out = -side;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.15, 8), M.steel);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 1.15, 10), M.steel);
   post.position.set(p.x, p.y + 0.575, p.z);
   post.castShadow = true;
   g.add(post);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.24), M.dark);
-  head.position.set(p.x, p.y + 1.3, p.z);
+
+  // The head is a small cabinet, and at 1.5 m it is one of the closest objects anyone sees. A plain
+  // dark box there reads as an error, so it carries the parts a meter actually has: a housing, a
+  // display behind glass, a coin slot, a card reader, a keyed lock and a number sticker.
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.17), M.meterBody);
+  head.position.set(p.x, p.y + 1.32, p.z);
   head.castShadow = true;
   g.add(head);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 0.09),
-    new THREE.MeshStandardMaterial({ color: 0x2b3a2f, roughness: 0.4, metalness: 0.1, emissive: 0x0a1410, emissiveIntensity: 0.3 }));
-  face.position.set(p.x + out * 0.081, p.y + 1.36, p.z);
-  face.rotation.y = out > 0 ? Math.PI / 2 : -Math.PI / 2;
-  g.add(face);
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 0.25), M.steel);
-  cap.position.set(p.x, p.y + 1.48, p.z);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.275, 0.03, 0.185), M.steel);
+  cap.position.set(p.x, p.y + 1.515, p.z);
   g.add(cap);
+  const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.25, 12, 1, false, 0, Math.PI), M.meterBody);
+  dome.rotation.z = Math.PI / 2;
+  dome.rotation.y = Math.PI / 2;
+  dome.position.set(p.x, p.y + 1.50, p.z);
+  g.add(dome);
+
+  const face = (w, h, mat, dx, dy, dz = 0.0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(p.x + out * (0.13 + dz), p.y + dy, p.z + dx);
+    m.rotation.y = out > 0 ? Math.PI / 2 : -Math.PI / 2;
+    g.add(m);
+    return m;
+  };
+  // the display, lit, with a bezel round it
+  face(0.15, 0.075, M.bezel, 0, 1.44, 0.0);
+  face(0.128, 0.052, M.screen, 0, 1.44, 0.001);
+  // card reader plate and slot
+  face(0.12, 0.06, M.bezel, 0, 1.362, 0.0);
+  face(0.07, 0.010, M.slot, 0, 1.372, 0.001);
+  // coin slot above it
+  face(0.045, 0.014, M.slot, 0, 1.408, 0.001);
+  // the keyed lock at the bottom, and a number sticker
+  const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 10), M.slot);
+  lock.rotation.x = Math.PI / 2;
+  lock.position.set(p.x + out * 0.135, p.y + 1.255, p.z);
+  g.add(lock);
+  face(0.055, 0.032, M.sticker, 0.075, 1.30, 0.001);
+  // the back and sides get a panel seam and two screws, so the meter is not a plain slab from behind
+  const back = (w, h, mat, dy, dz = 0.0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    m.position.set(p.x - out * (0.13 + dz), p.y + dy, p.z);
+    m.rotation.y = out > 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.add(m);
+    return m;
+  };
+  back(0.20, 0.24, M.bezel, 1.33, 0.0);
+  // a service tag on the back and a seam down the side: from behind, a meter is a cabinet with a
+  // sticker on it, not a blank plate
+  back(0.075, 0.045, M.sticker, 1.30, 0.001);
+  for (const sz of [-1, 1]) {
+    const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.012), M.slot);
+    seam.position.set(p.x, p.y + 1.33, p.z + sz * 0.086);
+    seam.rotation.y = sz > 0 ? 0 : Math.PI;
+    g.add(seam);
+  }
+  for (const dy of [1.24, 1.42]) {
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 8), M.slot);
+    sc.rotation.x = Math.PI / 2;
+    sc.position.set(p.x - out * 0.135, p.y + dy, p.z + 0.045);
+    g.add(sc);
+  }
+  // the post has a base flange and a collar, so the head is visibly carried
+  const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.02, 12), M.steel);
+  flange.position.set(p.x, p.y + 0.01, p.z);
+  g.add(flange);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 12), M.steel);
+  collar.position.set(p.x, p.y + 1.13, p.z);
+  g.add(collar);
+
+  // a sticker on the post, which is what every meter in the city has
+  const st = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.07), M.sticker);
+  st.position.set(p.x + out * 0.045, p.y + 0.95, p.z);
+  st.rotation.y = out > 0 ? Math.PI / 2 : -Math.PI / 2;
+  g.add(st);
   return g;
 }
 

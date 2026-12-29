@@ -108,6 +108,21 @@ async function init() {
     world.add(b);
   }
 
+  // ---- سدّ آخر الشارع: كتلة مبانٍ بعيدة بدل ما الطريق يخلص في الفراغ ----
+  for (let i = 0; i < 9; i++) {
+    const bx = -34 + i * 8.5 + (far() - 0.5) * 3;
+    const bh = 9 + far() * 13, bw = 8 + far() * 5, bd = 10 + far() * 6;
+    const b = new THREE.Mesh(box(bw, bh, bd, 3), farMats[Math.floor(far() * farMats.length)]);
+    b.position.set(bx, bh / 2 - 0.4, -78 - far() * 14);
+    b.rotation.y = far() * 0.4 - 0.2;
+    b.castShadow = true; b.receiveShadow = true;
+    world.add(b);
+  }
+  const haze = new THREE.Mesh(new THREE.PlaneGeometry(420, 90),
+    new THREE.MeshBasicMaterial({ color: 0xcfd8dc, transparent: true, opacity: 0.55, depthWrite: false }));
+  haze.position.set(0, 24, -128);
+  scene.add(haze);
+
   // ---- نخيل على الرصيف، بعيد عن حُفر الشجر اللي عملها الكيت ----
   const palms = [];
   // نخيل البلد الجاهز من كيت الأرض: صف على كل رصيف، ١٢ م، بعيد عن واجهات المحلات
@@ -319,6 +334,10 @@ async function init() {
   // أول ٦ ثواني بنرسم كل فريم: الخرائط الكبيرة بتوصل متأخرة ولو وقفنا بدري تفضل سودة
   let warmUntil = performance.now() + 6000;
   THREE.DefaultLoadingManager.onLoad = () => { cam.dirty = true; };
+  // إعادة رسم مستقلة عن rAF: التاب في الخلفية مش بيشغّل rAF، فاللقطة كانت بتفضل قديمة
+  const renderNow = () => { if (!app.ready) return; kit.update(1 / 60, camera); renderer.render(scene, camera); };
+  setInterval(() => { if (app.ready) renderNow(); }, 900);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderNow(); });
   let last = performance.now();
   (function loop(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;
@@ -331,7 +350,14 @@ async function init() {
   app.ready = true;
   if (window.__bootSet) window.__bootSet(1, 'جاهز');
   setTimeout(() => { if (window.__bootDone) window.__bootDone(); }, 250);
-  app.render('street', TIME_PRESETS.noon);
+  const HOUR = (() => {
+    const q = new URLSearchParams(location.search).get('h');
+    const v = q === null ? NaN : parseFloat(q);
+    return Number.isFinite(v) ? Math.max(0, Math.min(24, v)) : 18.6;
+  })();
+  kit.setTimeOfDay(HOUR);
+  app.hour = HOUR;
+  app.render('street');
   window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
     camera.aspect = window.innerWidth / window.innerHeight;

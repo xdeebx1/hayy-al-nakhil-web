@@ -79,6 +79,8 @@ const VIEWS = {
   props:  { pos: [FACE - 1.35, 1.45, -6.6], target: [FACE - 0.55, 0.5, -9.9], fov: 62 },
   seam:   { pos: [INNER + 0.7, 1.35, 12.6], target: [FACE, 0.55, 9.2], fov: 55 },
   palms:  { pos: [2.8, 1.62, 30.0], target: [FACE - 0.5, 4.4, -14.0], fov: 58 },
+  eye:    { pos: [1.6, 1.70, 34.0], target: [0.2, 1.52, -24.0], fov: 58 },
+  'eye-walk': { pos: [5.15, 1.70, 30.0], target: [4.55, 1.50, -22.0], fov: 58 },
   palm2:  { pos: [4.6, 1.55, 6.0], target: [FACE - 0.4, 6.2, -16.0], fov: 62 },
 };
 function setView(timeName, viewName) {
@@ -93,6 +95,8 @@ function setView(timeName, viewName) {
 }
 window.__strips = shops;
 window.__setView = setView;
+window.__setHour = (h) => { const s2 = kit.setTimeOfDay(h); for (const st of shops) st.userData.setLampLevel(kit.state.lamps); return { hour: s2.hour, lamps: +kit.state.lamps.toFixed(3), sunEl: +s2.sunEl.toFixed(1) }; };
+if (q.get('h')) window.__setHour(Number(q.get('h')));
 window.__probeCafe = (side, z, inset, v) => { const g = props.cafeSet(side, z, inset, v); props.group.add(g); return g.position.toArray(); };
 
 // free look / walk

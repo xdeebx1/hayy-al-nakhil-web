@@ -22,8 +22,8 @@ const KEYS = [
   { h: 7.0,  sunEl: 16, sunAz: 102, sun: '#ffd2a1', power: 1.55, zenith: '#3d6aa8', horizon: '#e0cdb8', haze: '#e8d8c4', hazeAmount: 0.75, cloud: 0.30, night: 0.0, fog: '#cbbfae', fogD: 0.0060, hemiSky: '#8fa6c4', hemiGround: '#6a5a46', hemi: 0.55, exposure: 1.05, lamps: 0.0 },
   { h: 12.0, sunEl: 76, sunAz: 180, sun: '#fff6e6', power: 3.15, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#e3e8ea', hazeAmount: 0.85, cloud: 0.28, night: 0.0, fog: '#cfd8e0', fogD: 0.0034, hemiSky: '#a8c2e6', hemiGround: '#8a7a60', hemi: 0.60, exposure: 0.92, lamps: 0.0 },
   { h: 16.0, sunEl: 30, sunAz: 246, sun: '#ffe3bc', power: 2.35, zenith: '#3a70bb', horizon: '#d9d3c6', haze: '#e6dccb', hazeAmount: 0.80, cloud: 0.32, night: 0.0, fog: '#cfc7b8', fogD: 0.0042, hemiSky: '#9db4d2', hemiGround: '#7d6a4e', hemi: 0.55, exposure: 0.98, lamps: 0.0 },
-  { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#26325c', horizon: '#c98d84', haze: '#a49c9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
-  { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#131936', horizon: '#574a60', haze: '#5c5560', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
+  { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#232f56', horizon: '#b89490', haze: '#9e9a9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
+  { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#121a30', horizon: '#4c525f', haze: '#555a63', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
   { h: 21.0, sunEl: 30, sunAz: 290, sun: '#8fa6d2', power: 0.20, zenith: '#050a14', horizon: '#0e1728', haze: '#182740', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0b1220', fogD: 0.0072, hemiSky: '#19233a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.32, lamps: 1 },
   { h: 24,   sunEl: 42, sunAz: 210, sun: '#93a9d6', power: 0.22, zenith: '#04070e', horizon: '#0c1524', haze: '#152238', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0a101c', fogD: 0.0072, hemiSky: '#18223a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.30, lamps: 1 },
 ];
@@ -501,10 +501,23 @@ export function createGroundKit(opts = {}) {
     state.hemiInt = n('hemi');
     state.exposure = n('exposure');
     state.lamps = n('lamps');
+    state.sunEl = n('sunEl');
+  }
+
+  // Lamps and shop interiors come up on their own curve, driven by the hour, not by a keyframe
+  // lerp. The point of the curve is the overlap: the lamps are already glowing while the sky is
+  // still blue, and only reach full after the last of the light has gone.
+  const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+  function lampCurve(h) {
+    if (h >= 17.15 && h < 19.4) return smoothstep((h - 17.15) / 2.25);   // evening rise
+    if (h >= 19.4 || h < 5.05) return 1;                                 // full night
+    if (h < 6.70) return 1 - smoothstep((h - 5.05) / 1.65);              // morning fall
+    return 0;
   }
 
   function setTimeOfDay(h) {
     blendKeys(((h % 24) + 24) % 24);
+    state.lamps = lampCurve(state.hour);
     const u = sky.uniforms;
     u.uZenith.value.copy(state.zenith);
     u.uHorizon.value.copy(state.horizon);
@@ -517,7 +530,9 @@ export function createGroundKit(opts = {}) {
     u.uCloud.value = state.cloud;
 
     sun.color.copy(state.sunColor);
-    sun.intensity = state.power * (state.night > 0.5 ? 1 : 1);
+    sun.intensity = state.power;
+    // below moon level the directional shadow is just a grey smudge on the road; the lamps light it anyway
+    sun.castShadow = state.power > 0.6;
     sun.position.copy(state.sunDir).multiplyScalar(160);
     sun.target.position.set(0, 0, 0);
 

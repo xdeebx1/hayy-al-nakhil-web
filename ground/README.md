@@ -257,3 +257,33 @@ Three causes, all fixed in `src/shopfront.js`:
 All camera positions now derive from `kit.lines` (`FACE = walkOuterX`, `INNER = walkInnerX`), so
 `walk`, `shop`, `props`, `seam`, `close` and `pit` follow the street width instead of sitting inside a
 wall when `?road=&walk=&kerbinwalk=1` moves the building line to 7.00 m.
+
+## Patch 10: one parameter for the whole time of day
+
+`kit.setTimeOfDay(hours)` takes 0-24 and moves everything together: sun elevation and azimuth, sun
+colour and power, sky zenith / horizon / haze, cloud amount, night factor, fog colour and density,
+hemisphere sky and ground colour, tone-mapping exposure, and the lamp level. There is no separate
+night scene and no second build; `?h=18.6` in the demo URL, or `window.__setHour(18.6)` at runtime,
+does the whole thing. It returns `{ hour, lamps, sunEl }`.
+
+- The keyframe table is 10 rows (`KEYS` in `src/kit.js`). Each row is one time of day; everything in
+  between is lerped, so scrubbing the parameter is smooth with no pops.
+- Lamps and shop interiors do **not** use the keyframe lerp. They come from `lampCurve(hour)`:
+  `smoothstep` from 17.15 to 19.4 in the evening and from 5.05 to 6.70 in the morning. At 17.9 the
+  lamps are at 0.17 while the sky is still lit; at 18.6 they are at 0.71; full by 19.4. That is the
+  overlap where the lamps are visibly up before the sky has gone.
+- Below moon level (`power < 0.6`) the directional light stops casting shadows, because at night the
+  only directional shadow left is a grey smudge on the road with no light source to explain it.
+- Dusk sky cooled toward neutral: the 18.0 horizon moved from `#c98d84` to `#b89490` and the 19.3
+  horizon from `#574a60` to `#4c525f`, so the violet cast is gone from the sky as well as the fog.
+
+### Byte cost
+- Time-of-day system: **5,604 bytes of source, 1,900 bytes gzipped**, no textures, no new assets.
+  It is the `KEYS` table plus `blendKeys`, `lampCurve` and `setTimeOfDay`.
+- Whole kit JavaScript: 62.5 KB raw, about 20 KB gzipped (kit 28.2, shopfront 15.3, props 10.4,
+  palm 8.6).
+- Textures: 15.3 MB across 40 files. Heaviest: `asphalt_normal_1024` 2.36 MB, `earth_1024` 1.81 MB,
+  `asphalt_albedo_1024` 1.34 MB, `clouds_2048` 0.99 MB, `street_fittings_ref` 0.98 MB.
+  Sign plates 419 KB, fonts 105 KB (build-time only, not shipped).
+- The kit's textures are a large part of the 49 MB first load. A half-resolution set is the obvious
+  cut; ask before shipping one.

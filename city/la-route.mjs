@@ -166,31 +166,33 @@ async function main() {
     rg.computeVertexNormals();
     scene.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x8a8781, roughness: 1 })));
 
-    // الكاميرا في العربية على بوليفارد، ناظرة على أطول برج في المدينة (برج البنك الأمريكي)
-    let tall = null;
-    for (const b of buildings) if (!tall || b.h > tall.h) tall = b;
-    if (tall) {
-      const tx = tall.pts.reduce((a, p) => a + p[0], 0) / tall.pts.length;
-      const tz = tall.pts.reduce((a, p) => a + p[1], 0) / tall.pts.length;
-      // نقف ٦٠٠ متر جنوب البرج، على أقرب شارع عريض
-      let bd = 1e9, px = tx, pz = tz - 600;
-      for (const e of edges) {
-        if (e.w < 14) continue;
-        for (const ni of e.idx) {
-          const x = nodes[ni * 2], z = nodes[ni * 2 + 1];
-          const d = (x - tx) * (x - tx) + (z - (tz - 600)) * (z - (tz - 600));
-          if (d < bd) { bd = d; px = x; pz = z; }
-        }
-      }
-      let localElev = GROUND, be = 1e9;
-      for (const b of buildings) {
-        const cx = b.pts[0][0], cz = b.pts[0][1];
-        const d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
-        if (d < be) { be = d; localElev = b.elev; }
-      }
-      camera.position.set(px, localElev + 1.6, pz);
-      const yaw0 = Math.atan2(tx - px, tz - pz);
-      camera.rotation.set(0.02, yaw0, 0);
+    // التوقف عند 7th و Figueroa: شارع حقيقي والأبراج قدامه
+    const q = new URLSearchParams(location.search);
+    const SPAWN = [-1245, -1493];      // 7th & Figueroa في إحداثيات القطع
+    const TOWER = [-876, -1240];
+    let localElev = GROUND, be = 1e9;
+    for (const b of buildings) {
+      const cx = b.pts[0][0], cz = b.pts[0][1];
+      const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);
+      if (d < be) { be = d; localElev = b.elev; }
+    }
+    camera.position.set(SPAWN[0], localElev + 1.6, SPAWN[1]);
+    camera.rotation.set(0.02, Math.atan2(TOWER[0] - SPAWN[0], TOWER[1] - SPAWN[1]), 0);
+
+    if (q.get('top') === '1') {
+      // نظرة عمودية على القطع كله: مقارنة مع المعاينة اللي عملها وكيل الداتا
+      const oc = new THREE.OrthographicCamera(-5000, 5000, 3200, -3200, 1, 20000);
+      oc.position.set(0, 4000, 0);
+      oc.lookAt(0, 0, 0);
+      oc.updateProjectionMatrix();
+      renderer.render(scene, oc);
+      const stop = Number(q.get('frames')) || 2;
+      let k = 0;
+      const again = () => { if (k++ < stop) { requestAnimationFrame(again); renderer.render(scene, oc); } };
+      requestAnimationFrame(again);
+      setHud('منظر عمودي · ' + buildings.length + ' مبنى · ' + edges.length + ' شارع' +
+        (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
+      return;
     }
 
     const cv = renderer.domElement;

@@ -210,11 +210,7 @@ async function init() {
     camera.fov = v.fov; camera.updateProjectionMatrix();
     camera.position.set(...v.pos);
     camera.lookAt(new THREE.Vector3(...v.look));
-    for (const p of palms) {
-      const wp = new THREE.Vector3();
-      p.getWorldPosition(wp);
-      p.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - Math.PI / 2;
-    }
+    // النخيل بقى هندسة حقيقية — مفيش billboard يتلف حول الكاميرا
     kit.update(1 / 60, camera);
     renderer.render(scene, camera);
   };

@@ -47,7 +47,7 @@ export function createGroundKit(opts = {}) {
   } = opts;
   if (!scene || !renderer) throw new Error('createGroundKit needs { scene, renderer }');
 
-  const T = loadTextures(basePath);
+  const T = opts.textures || loadTextures(basePath);   // مشاركة الخامات بين عدة مقاطع
   const rnd = mulberry32(seed);
   const group = new THREE.Group();
   group.name = 'nakhil-ground';

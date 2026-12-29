@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--window-size=800,500','--hide-scrollbars'],defaultViewport:{width:800,height:500}});
+const p=await b.newPage();
+p.on('pageerror',e=>console.log('ERR '+String(e.message).slice(0,200)));
+p.on('console',m=>{if(m.type()==='error')console.log('CON '+m.text().slice(0,120));});
+await p.goto(process.argv[2],{waitUntil:'domcontentloaded',timeout:45000});
+await sleep(Number(process.argv[3]||20000));
+const i=await Promise.race([p.evaluate(()=>({hud:(document.getElementById('la-hud')||{}).textContent,blocks:window.__blocks,res:window.__res})),sleep(6000).then(()=>({timeout:true}))]);
+console.log(JSON.stringify(i));
+await b.close();

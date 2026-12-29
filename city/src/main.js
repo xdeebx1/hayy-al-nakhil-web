@@ -456,6 +456,25 @@ async function init() {
       }
     }
   })(last);
+  // أرقام صغيرة تحت على الشمال: فريم/ثانية، مدة الفريم، نداءات الرسم، المثلثات
+  const stats = document.createElement('div');
+  stats.id = 'stats';
+  stats.style.cssText = 'position:fixed;left:8px;bottom:6px;z-index:45;pointer-events:none;' +
+    'font:500 10px/1.35 ui-monospace,monospace;color:rgba(255,255,255,.62);' +
+    'text-shadow:0 1px 3px rgba(0,0,0,.9);direction:ltr;white-space:pre';
+  document.body.appendChild(stats);
+  let sFrames = 0, sT = performance.now();
+  setInterval(() => {
+    if (!app.ready) return;
+    const now = performance.now();
+    const fps = ((app.frames - sFrames) / ((now - sT) / 1000));
+    sFrames = app.frames;
+    sT = now;
+    const info = renderer.info.render;
+    stats.textContent = fps.toFixed(1) + ' fps  ' + (fps > 0 ? Math.round(1000 / fps) : 0) + ' ms\n' +
+      info.calls + ' calls  ' + (info.triangles / 1000).toFixed(0) + 'k tris';
+  }, 1000);
+
   // حارس: لو الفريمات وقفت والتاب مفتوح، الرسالة تظهر على الشاشة مش تسكت
   let lastSeenFrames = -1, stalls = 0;
   setInterval(() => {

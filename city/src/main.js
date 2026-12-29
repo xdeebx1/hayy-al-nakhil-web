@@ -10,13 +10,51 @@ import { makeDatePalm, makeLampPost, makeCrates, makeBench, makeChair, makeCable
 const app = {};
 window.__app = app;
 
+// رسالة بالكلام على الشاشة لما المتصفح ما يقدرش يشغّل المشهد
+function showFatal(ar, en) {
+  try { if (window.__bootDone) window.__bootDone(); } catch (e) {}
+  let el = document.getElementById('fatal');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fatal';
+    el.dir = 'rtl';
+    el.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:9999;display:flex;' +
+      'flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px;' +
+      'text-align:center;background:#14110d;color:#f3ece0;' +
+      "font:500 18px/1.7 system-ui,'Segoe UI',Tahoma,sans-serif";
+    document.body.appendChild(el);
+  }
+  el.textContent = '';
+  const a = document.createElement('div');
+  a.textContent = ar;
+  const b = document.createElement('div');
+  b.textContent = en;
+  b.style.cssText = 'font-size:14px;line-height:1.5;opacity:.7;direction:ltr';
+  el.appendChild(a);
+  el.appendChild(b);
+  app.fatal = ar;
+}
+window.__showFatal = showFatal;
+
 async function init() {
   if (window.__bootSet) window.__bootSet(0.02, 'بيتحمّل الشارع…');
   THREE.DefaultLoadingManager.onProgress = (url, done, total) => {
     if (window.__bootSet) window.__bootSet(Math.min(0.98, 0.05 + 0.93 * (done / Math.max(1, total))));
   };
   await document.fonts.ready;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (err) {
+    showFatal('المتصفح ده مش قادر يشغّل WebGL، فالمشهد ثلاثي الأبعاد مش هيظهر هنا. افتح اللينك في سفاري أو كروم.',
+      'This browser could not start WebGL, so the 3D scene cannot run here.');
+    return;
+  }
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    showFatal('الرسّام فقد سياق WebGL. اقفل الصفحة وافتحها تاني.',
+      'The browser lost the WebGL context. Close the page and open it again.');
+  });
   renderer.setPixelRatio(1);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -41,7 +79,6 @@ async function init() {
   mats.canvas = new THREE.MeshStandardMaterial({ color: 0xb84a35, roughness: 0.9, side: THREE.DoubleSide });
 
   // كل مباني المشهد في مجموعة واحدة، مدوّرة ٩٠ درجة عشان الشارع يمشي على محور الكيت
-  let needsRedraw = true;   // لازم قبل أي كلوزر بيستخدمه
   const world = new THREE.Group();
   world.rotation.y = Math.PI / 2;
   scene.add(world);
@@ -181,8 +218,7 @@ async function init() {
       holder.rotation.y = ry;
       scene.add(holder);
       app.vehicles.push(holder);
-      if (app.cam) app.cam.dirty = true;
-      needsRedraw = true;
+      app.vehiclesReady = true;
     }, undefined, (e) => console.error('VEHICLE FAIL', name, e.message));
   } };
   setTimeout(loadVehicles, 2000);
@@ -254,7 +290,10 @@ async function init() {
     yaw: 0, pitch: -0.02,
     keys: {}, look: null, move: null,
   };
-  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  // لمس حقيقي، أو فرض وضع اللمس للتجربة عبر ?touch=1
+  const forceTouch = new URLSearchParams(location.search).get('touch') === '1';
+  const isTouch = forceTouch || ('ontouchstart' in window) || navigator.maxTouchPoints > 0 ||
+    !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
   addEventListener('keydown', (e) => { cam.keys[e.code] = true; });
   addEventListener('keyup', (e) => { cam.keys[e.code] = false; });
@@ -274,26 +313,81 @@ async function init() {
   });
   addEventListener('pointerup', () => { dragging = false; });
 
+  // ---- HUD اللمس: بيتعمل ويظهر من أول فريم، من غير أي تفاعل يفتحه ----
+  if (isTouch && !('PointerEvent' in window)) {
+    showFatal('المتصفح ده مش بيدعم أحداث اللمس اللي التحكم محتاجها.',
+      'This browser does not support the touch events the controls need.');
+  }
   if (isTouch) {
+    const hud = document.createElement('div');
+    hud.id = 'touchhud';
+    hud.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:40;pointer-events:none';
+    document.body.appendChild(hud);
+
+    const caption = (txt, top) => {
+      const d = document.createElement('div');
+      d.textContent = txt;
+      d.style.cssText = 'position:absolute;left:0;right:0;' + (top ? 'top:-22px' : 'bottom:-24px') +
+        ";text-align:center;font:600 12px/1 system-ui,'Segoe UI',Tahoma,sans-serif;" +
+        'color:rgba(255,255,255,.9);text-shadow:0 1px 4px rgba(0,0,0,.85)';
+      return d;
+    };
+
     const stick = document.createElement('div');
-    stick.style.cssText = 'position:fixed;left:22px;bottom:22px;width:118px;height:118px;border-radius:59px;' +
-      'background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.28);z-index:40;touch-action:none';
+    stick.style.cssText = 'position:absolute;left:24px;bottom:36px;width:132px;height:132px;border-radius:66px;' +
+      'background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.52);' +
+      'box-shadow:0 4px 20px rgba(0,0,0,.5);touch-action:none;pointer-events:auto';
     const knob = document.createElement('div');
-    knob.style.cssText = 'position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:25px;' +
-      'background:rgba(255,255,255,.34);touch-action:none';
-    stick.appendChild(knob); document.body.appendChild(stick);
+    knob.style.cssText = 'position:absolute;left:33px;top:33px;width:62px;height:62px;border-radius:31px;' +
+      'background:rgba(255,255,255,.6);box-shadow:0 2px 10px rgba(0,0,0,.55);touch-action:none';
+    stick.appendChild(knob);
+    stick.appendChild(caption('حرّك', false));
+    hud.appendChild(stick);
+
     let sid = null, sx = 0, sy = 0;
-    stick.addEventListener('pointerdown', (e) => { sid = e.pointerId; sx = e.clientX; sy = e.clientY; });
+    stick.addEventListener('pointerdown', (e) => {
+      sid = e.pointerId; sx = e.clientX; sy = e.clientY; e.preventDefault();
+    });
     stick.addEventListener('pointermove', (e) => {
       if (e.pointerId !== sid) return;
-      const dx = Math.max(-38, Math.min(38, e.clientX - sx));
-      const dy = Math.max(-38, Math.min(38, e.clientY - sy));
-      knob.style.transform = `translate(${dx}px,${dy}px)`;
-      cam.move = { x: dx / 38, y: dy / 38 };
+      const dx = Math.max(-42, Math.min(42, e.clientX - sx));
+      const dy = Math.max(-42, Math.min(42, e.clientY - sy));
+      knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      cam.move = { x: dx / 42, y: dy / 42 };
     });
-    const endStick = (e) => { if (e.pointerId === sid) { sid = null; cam.move = null; knob.style.transform = ''; } };
+    const endStick = (e) => {
+      if (e.pointerId !== sid) return;
+      sid = null; cam.move = null; knob.style.transform = '';
+    };
     stick.addEventListener('pointerup', endStick);
     stick.addEventListener('pointercancel', endStick);
+
+    const look = document.createElement('div');
+    look.style.cssText = 'position:absolute;right:24px;bottom:36px;width:132px;height:132px;border-radius:66px;' +
+      'background:rgba(255,255,255,.10);border:2px dashed rgba(255,255,255,.5);touch-action:none;' +
+      'pointer-events:auto;display:flex;align-items:center;justify-content:center';
+    const eye = document.createElement('div');
+    eye.textContent = 'بصّ';
+    eye.style.cssText = "font:600 13px/1 system-ui,'Segoe UI',Tahoma,sans-serif;color:rgba(255,255,255,.9)";
+    look.appendChild(eye);
+    look.appendChild(caption('اسحب للنظر', false));
+    hud.appendChild(look);
+
+    let lid = null, lx = 0, ly = 0;
+    look.addEventListener('pointerdown', (e) => {
+      lid = e.pointerId; lx = e.clientX; ly = e.clientY; e.preventDefault();
+    });
+    look.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== lid) return;
+      cam.yaw -= (e.clientX - lx) * 0.004;
+      cam.pitch = Math.max(-1.1, Math.min(0.9, cam.pitch - (e.clientY - ly) * 0.003));
+      lx = e.clientX; ly = e.clientY;
+    });
+    const endLook = (e) => { if (e.pointerId === lid) lid = null; };
+    look.addEventListener('pointerup', endLook);
+    look.addEventListener('pointercancel', endLook);
+
+    // السحب على الشاشة نفسها بيبصّ كمان
     cv.addEventListener('pointerdown', (e) => { cam.look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
     cv.addEventListener('pointermove', (e) => {
       if (!cam.look || e.pointerId !== cam.look.id) return;
@@ -302,6 +396,7 @@ async function init() {
       cam.look.x = e.clientX; cam.look.y = e.clientY;
     });
     addEventListener('pointerup', () => { cam.look = null; });
+    app.touchHud = true;
   }
 
   app.controls = true;
@@ -319,35 +414,38 @@ async function init() {
     cam.pos.x = Math.max(-6.4, Math.min(6.4, cam.pos.x));
     cam.pos.z = Math.max(-58, Math.min(52, cam.pos.z));
     cam.pos.y = 1.70;
-    const moving = !!(len > 0.001 || cam.look || dragging);
-    if (moving) cam.dirty = true;
     camera.position.copy(cam.pos);
     camera.rotation.set(0, 0, 0);
     camera.rotateY(cam.yaw);
     camera.rotateX(cam.pitch);
-    // مش بنرسم غير لما الكاميرا تتحرك — صفحة ساكنة مش بتاكل المعالج
-    if (cam.dirty || t < warmUntil) {
-      cam.dirty = false;
-      kit.update(dt, camera);
-      renderer.render(scene, camera);
-    }
   }
-  cam.dirty = true;
-  // أول ٦ ثواني بنرسم كل فريم: الخرائط الكبيرة بتوصل متأخرة ولو وقفنا بدري تفضل سودة
-  let warmUntil = performance.now() + 6000;
-  THREE.DefaultLoadingManager.onLoad = () => { cam.dirty = true; };
-  // إعادة رسم مستقلة عن rAF: التاب في الخلفية مش بيشغّل rAF، فاللقطة كانت بتفضل قديمة
-  const renderNow = () => { if (!app.ready) return; kit.update(1 / 60, camera); renderer.render(scene, camera); needsRedraw = false; };
-  // المؤقّت بيرسم بس لما يكون فيه سبب — مش كل ثانية، وإلا الصفحة بتفضل مشغولة على أي جهاز ضعيف
-  setInterval(() => { if (app.ready && needsRedraw) renderNow(); }, 500);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { needsRedraw = true; renderNow(); } });
-  THREE.DefaultLoadingManager.onLoad = () => { needsRedraw = true; };
+
+  // ---- حلقة رسم مستمرة بميزانية فريم: ٣٠ على الديسكتوب، ٢٠ على الموبايل ----
+  // مش بنرسم كل ما rAF ينادي، بنرسم بس لما يعدّي وقت الفريم — الصفحة مش بتتجمّد أبدًا
+  const TARGET_FPS = isTouch ? 20 : 30;
+  const FRAME_MS = 1000 / TARGET_FPS;
   let last = performance.now();
+  let acc = 0;
+  app.frames = 0;
+  app.fpsTarget = TARGET_FPS;
   (function loop(t) {
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
-    if (app.ready) tick(dt);
     requestAnimationFrame(loop);
+    const now = typeof t === 'number' ? t : performance.now();
+    if (!app.ready) { last = now; return; }
+    acc += now - last;
+    last = now;
+    if (acc < FRAME_MS) return;
+    const step = Math.min(0.05, acc / 1000);
+    acc = 0;
+    tick(step);
+    kit.update(step, camera);
+    renderer.render(scene, camera);
+    app.frames++;
   })(last);
+  // رجوع من الخلفية: بنرسم فريم فورًا بدل ما نستنى
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { last = performance.now(); acc = FRAME_MS; }
+  });
 
   app.views = Object.keys(views);
   app.kit = kit;
@@ -369,4 +467,7 @@ async function init() {
   });
 }
 
-init().catch((e) => { console.error('INIT FAIL', e.message, e.stack); });
+init().catch((e) => {
+  console.error('INIT FAIL', e.message, e.stack);
+  showFatal('حصل خطأ والمشهد ماقدرش يقوم. جرّب تحديث الصفحة.', 'The scene failed to start: ' + e.message);
+});

@@ -330,7 +330,17 @@ async function main() {
     }
 
     const HIDE_RES = new URLSearchParams(location.search).get('nores') === '1';
-    const veg = createVegetationProvider({ seed: 707, shadow: true });
+    // سلّم تفاصيل الشجر يختلف بالجهاز: الهاتف لا يحتمل تفاصيل كاملة ٤٥ م على صف كامل،
+    // والتدرّج يبقى متدرّجاً بدل أن ينطّ من شجرة كاملة إلى كتلة عند حدّ واحد.
+    const DESK_LOD = [45, 130, 340];
+    const PHONE_LOD = [20, 65, 190];
+    const __q0 = new URLSearchParams(location.search);
+    const __mobile = (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
+      innerWidth < 820 || (navigator.deviceMemory || 8) <= 4;
+    const __lodMode = __q0.get('lod') || (__mobile ? 'phone' : 'desk');
+    const LOD_LADDER = __lodMode === 'phone' ? PHONE_LOD : DESK_LOD;
+    window.__lod = { mode: __lodMode, ladder: LOD_LADDER, mobile: __mobile };
+    const veg = createVegetationProvider({ seed: 707, shadow: true, lodDistances: LOD_LADDER });
     const RES = createResidentialKit(kit, { seed: 31, basePath: '../ground/textures/res' });
     const resStats = { houses: 0, tris: 0, draws: 0 };
     const houseBoxes = [];
@@ -744,9 +754,12 @@ async function main() {
     });
 
     const stopAfter = Number(new URLSearchParams(location.search).get('frames')) || 0;
+    // ?hold=1: لا يتوقف الرسم بعد عدد الإطارات، فتُلتقط الصورة بعد وصول الخامات
+    // (الخامات تصل غير متزامنة؛ إيقاف الرسم عند الإطار الثالث كان يلتقط جدراناً بلا خامة)
+    const HOLD = new URLSearchParams(location.search).get('hold') === '1';
     let frames = 0, last = performance.now();
     const loop = (t) => {
-      if (stopAfter && frames >= stopAfter) return;
+      if (stopAfter && frames >= stopAfter && !HOLD) return;
       window.__scene = scene; window.__camera = camera; window.THREE_RAY = { Raycaster: THREE.Raycaster, Vector2: THREE.Vector2 };
     requestAnimationFrame(loop);
       const dt = Math.min(0.05, (t - last) / 1000 || 0);

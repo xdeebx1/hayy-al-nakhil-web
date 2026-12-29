@@ -475,6 +475,7 @@ export function createVegetationProvider(opts = {}) {
       variants: opts.variants ?? 2,
       seed: opts.seed ?? 1,
       shadow: opts.shadow !== false,
+      lodDistances: opts.lodDistances,   // LOCAL PATCH: ladder comes from the caller (device known there)
     });
     const byKind = new Map();
     const unknown = new Set();

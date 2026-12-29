@@ -105,25 +105,16 @@ async function init() {
   }
 
   // ---- نخيل على الرصيف، بعيد عن حُفر الشجر اللي عملها الكيت ----
-  const palmTex = await Promise.all(['./assets/tex/palm_a.png', './assets/tex/palm_b.png', './assets/tex/palm_c.png'].map(
-    (u) => new Promise((res) => new THREE.TextureLoader().load(u, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t);
-    }))
-  ));
   const palms = [];
-  const pitSet = new Set(kit.lines.treePitZs.map((z) => Math.round(z * 2) / 2));
-  let pi = 0;
-  for (const side of (false ? [-1, 1] : [])) {   // النخيل موقوف لحد ما يبقى فيه نخلة مضبوطة
-    for (const z of kit.along(-34, 26, 7.5)) {
-      if (pitSet.has(Math.round(z * 2) / 2)) continue;
-      const p = makeDatePalm({ h: 7.6 + (pi % 4) * 0.8, seed: pi + 1 });
-      // onWalk يشتغل في إحداثيات الكيت، وworld مدوّرة، فبنحط النخيل جوه world
-      const v = kit.onWalk(side, z, 1.1);
-      p.position.set(v.z, WALK_H, v.x * -1);
-      world.add(p);
-      palms.push(p);
-      pi++;
-    }
+  // نخيل البلد الجاهز من كيت الأرض: صف على كل رصيف، ١٢ م، بعيد عن واجهات المحلات
+  const palmTex = loadPalmTextures('./ground/textures/');
+  let pseed = 11;
+  for (const side of [-1, 1]) {
+    const row = createPalmRow(kit, {
+      side, z0: -42, z1: 34, spacing: 12, inset: 1.5, seed: pseed++, textures: palmTex,
+    });
+    scene.add(row);
+    palms.push(row);
   }
 
   // ---- تفاصيل الشارع (شغلي، مش الكيت) ----
@@ -140,12 +131,12 @@ async function init() {
     ['shas',     -2.55,    2,  0],
     ['trail',     2.55,   10,  Math.PI],
     ['desert',   -2.55,   18,  0],
-    ['hilux',     2.55,   26,  Math.PI],
+    ['hilux',     2.55,   -2,  Math.PI],
     ['hiace',    -1.75,  -26,  0],
     ['cyber',     1.75,  -10,  Math.PI],
     ['truck',    -1.75,   14,  0],
     ['tanker',    1.75,  -38,  Math.PI],
-    ['moto',     -3.05,   24,  0],
+    ['moto',     -3.05,   -6,  0],
     ['cycle',     3.05,  -34,  Math.PI],
   ];
   app.vehicles = [];

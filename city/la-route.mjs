@@ -105,16 +105,72 @@ async function main() {
     const buildings = parseBuildings(bb);
     const nodes = parseNodes(nb);
     const edges = parseEdges(eb);
+    // ارتفاع الأرض: وسيط ارتفاعات المباني في خلية ٥٠ م، تعبئة الفراغات ثم تنعيم
+    const HF = (() => {
+      let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
+      for (const b of buildings) for (const p of b.pts) {
+        if (p[0] < mnx) mnx = p[0]; if (p[0] > mxx) mxx = p[0];
+        if (p[1] < mnz) mnz = p[1]; if (p[1] > mxz) mxz = p[1];
+      }
+      const CELL = 50;
+      mnx -= CELL * 2; mnz -= CELL * 2; mxx += CELL * 2; mxz += CELL * 2;
+      const nx = Math.ceil((mxx - mnx) / CELL) + 1, nz = Math.ceil((mxz - mnz) / CELL) + 1;
+      const bins = new Array(nx * nz);
+      for (const b of buildings) {
+        if (!Number.isFinite(b.elev) || b.pts.length < 3) continue;
+        let cx = 0, cz = 0;
+        for (const p of b.pts) { cx += p[0]; cz += p[1]; }
+        cx /= b.pts.length; cz /= b.pts.length;
+        const ix = Math.min(nx - 1, Math.max(0, Math.floor((cx - mnx) / CELL)));
+        const iz = Math.min(nz - 1, Math.max(0, Math.floor((cz - mnz) / CELL)));
+        const k = iz * nx + ix;
+        (bins[k] || (bins[k] = [])).push(b.elev);
+      }
+      const H = new Float32Array(nx * nz);
+      const known = new Uint8Array(nx * nz);
+      for (let i = 0; i < H.length; i++) {
+        const a = bins[i]; if (!a) continue;
+        a.sort((x, y) => x - y); H[i] = a[a.length >> 1]; known[i] = 1;
+      }
+      for (let pass = 0; pass < 500; pass++) {
+        let added = 0;
+        const snap = H.slice(), ks = known.slice();
+        for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+          const i = iz * nx + ix;
+          if (ks[i]) continue;
+          let sm = 0, c = 0;
+          for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+            const jx = ix + dx, jz = iz + dz;
+            if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+            const j = jz * nx + jx; if (!ks[j]) continue; sm += snap[j]; c++;
+          }
+          if (c) { H[i] = sm / c; known[i] = 1; added++; }
+        }
+        if (!added) break;
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        const snap = H.slice();
+        for (let iz = 1; iz < nz - 1; iz++) for (let ix = 1; ix < nx - 1; ix++) {
+          const i = iz * nx + ix;
+          H[i] = (snap[i] * 4 + snap[i - 1] + snap[i + 1] + snap[i - nx] + snap[i + nx]) / 8;
+        }
+      }
+      const at = (x, z) => {
+        const fx = Math.min(nx - 1.001, Math.max(0, (x - mnx) / CELL));
+        const fz = Math.min(nz - 1.001, Math.max(0, (z - mnz) / CELL));
+        const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+        const a = H[iz * nx + ix], b2 = H[iz * nx + ix + 1];
+        const c2 = H[(iz + 1) * nx + ix], d2 = H[(iz + 1) * nx + ix + 1];
+        return (a * (1 - tx) + b2 * tx) * (1 - tz) + (c2 * (1 - tx) + d2 * tx) * tz;
+      };
+      return { nx, nz, CELL, mnx, mnz, H, at };
+    })();
+
     let ROADY = 0;
     // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
     const q = new URLSearchParams(location.search);
     const SPAWN = [1884.8, 3356.8];
-    let localElev = 85, be = 1e9;
-    for (const b of buildings) {
-      const cx = (b.pts[0][0] + b.pts[1][0]) / 2, cz = (b.pts[0][1] + b.pts[1][1]) / 2;
-      const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);
-      if (d < be) { be = d; localElev = b.elev; }
-    }
+    let localElev = HF.at(SPAWN[0], SPAWN[1]);
     // نتجه على طول أقرب شارع
     let bd = 1e9, dir = 0;
     for (const e of edges) {
@@ -153,11 +209,23 @@ async function main() {
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
     const GROUND = elevs.length ? Math.round(elevs[Math.floor(elevs.length / 2)]) : 85;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000),
-      new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    // المستوى تحت الكاميرا مش الوسيط: لو الكاميرا تحت المستوى، السما بتبان من تحت الأرض
-    ground.position.y = (typeof __spawn !== 'undefined') ? __spawn.y - 0.4 : 0;
+    const tpos = new Float32Array(HF.nx * HF.nz * 3);
+    for (let iz = 0; iz < HF.nz; iz++) for (let ix = 0; ix < HF.nx; ix++) {
+      const i = iz * HF.nx + ix;
+      tpos[i * 3] = HF.mnx + ix * HF.CELL;
+      tpos[i * 3 + 1] = HF.H[i];
+      tpos[i * 3 + 2] = HF.mnz + iz * HF.CELL;
+    }
+    const tidx = [];
+    for (let iz = 0; iz < HF.nz - 1; iz++) for (let ix = 0; ix < HF.nx - 1; ix++) {
+      const a = iz * HF.nx + ix, b2 = a + 1, c2 = a + HF.nx, d2 = c2 + 1;
+      tidx.push(a, c2, b2, b2, c2, d2);
+    }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(tpos, 3));
+    tg.setIndex(tidx);
+    tg.computeVertexNormals();
+    const ground = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1, flatShading: false }));
     scene.add(ground);
 
     // مباني: نمرّر مرة واحدة، ونجمّع في ثلاث فئات ارتفاع
@@ -168,7 +236,12 @@ async function main() {
       const h = Math.max(2.5, Math.min(b.h, 320));
       maxH = Math.max(maxH, h);
       const k = h > 60 ? 2 : h > 18 ? 1 : 0;
-      buckets[k].push(prismGeo(b.pts, h, b.elev || GROUND));
+      let cx = 0, cz = 0;
+      for (const p of b.pts) { cx += p[0]; cz += p[1]; }
+      cx /= b.pts.length; cz /= b.pts.length;
+      const top = (b.elev || GROUND) + h;
+      const base = Math.min(b.elev || GROUND, HF.at(cx, cz)) - 2.5;
+      buckets[k].push(prismGeo(b.pts, top - base, base));
     }
     const colors = [0xd6c8b0, 0xc8b79c, 0x8f9aa6];
     buckets.forEach((geos, i) => {
@@ -194,8 +267,9 @@ async function main() {
         const dx = bx - ax, dz = bz - az;
         const len = Math.hypot(dx, dz) || 1;
         const nx = (-dz / len) * w / 2, nz = (dx / len) * w / 2;
-        roadPos.push(ax + nx, ROADY, az + nz, ax - nx, ROADY, az - nz, bx + nx, ROADY, bz + nz);
-        roadPos.push(ax - nx, ROADY, az - nz, bx - nx, ROADY, bz - nz, bx + nx, ROADY, bz + nz);
+        const ay = HF.at(ax, az) + 0.12, by = HF.at(bx, bz) + 0.12;
+        roadPos.push(ax + nx, ay, az + nz, ax - nx, ay, az - nz, bx + nx, by, bz + nz);
+        roadPos.push(ax - nx, ay, az - nz, bx - nx, by, bz - nz, bx + nx, by, bz + nz);
       }
     }
     const rg = new THREE.BufferGeometry();

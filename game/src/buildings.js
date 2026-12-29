@@ -493,6 +493,29 @@ export function mulberry(a) {
   };
 }
 
+// دمج قوائم الهندسة (position/normal/uv) في بافر واحد
+function mergeList(list) {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  let total = 0;
+  for (const g of parts) total += g.attributes.position.count;
+  const pos = new Float32Array(total * 3);
+  const nor = new Float32Array(total * 3);
+  const uvs = new Float32Array(total * 2);
+  let o = 0;
+  for (const g of parts) {
+    const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv;
+    pos.set(p.array, o * 3);
+    if (n) nor.set(n.array, o * 3);
+    if (u) uvs.set(u.array, o * 2);
+    o += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  return out;
+}
+
 // دمج ميش البيت حسب المادة: ٦٠ نداء رسم للبيت بقوا ١٠–١٢. البيت ساكن، فالدمج آمن.
 export function mergeByMaterial(root) {
   root.updateMatrixWorld(true);

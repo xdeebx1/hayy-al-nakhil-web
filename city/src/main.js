@@ -231,7 +231,7 @@ async function init() {
   // ---- تحكم: WASD + ماوس على الديسكتوب، وعصا + منطقة نظر على الموبايل ----
   const cam = {
     pos: new THREE.Vector3(1.9, 1.70, 32.5),
-    yaw: Math.PI, pitch: -0.02,
+    yaw: 0, pitch: -0.02,
     keys: {}, look: null, move: null,
   };
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;

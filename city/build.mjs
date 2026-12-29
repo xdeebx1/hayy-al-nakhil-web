@@ -15,6 +15,10 @@ cpSync('giza.html','dist/giza/index.html');
 await esbuild.build({entryPoints:['district-route.mjs'],bundle:true,minify:false,format:'iife',target:['es2020'],outfile:'dist/district/district.js',
   alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},define:{'__COMMIT__':JSON.stringify(COMMIT)},logLevel:'silent'});
 cpSync('district.html','dist/district/index.html');
+await esbuild.build({entryPoints:['cairo-route.mjs'],bundle:true,minify:false,format:'iife',target:['es2020'],outfile:'dist/cairo/cairo.js',
+  alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},define:{'__COMMIT__':JSON.stringify(COMMIT)},logLevel:'silent'});
+cpSync('cairo.html','dist/cairo/index.html');
+cpSync('public/geo','dist/cairo/geo',{recursive:true});
 cpSync('assets','dist/assets',{recursive:true});
 cpSync('../ground/src','dist/ground/src',{recursive:true});
 cpSync('../ground/textures','dist/ground/textures',{recursive:true});

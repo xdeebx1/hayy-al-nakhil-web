@@ -1,0 +1,1278 @@
+{
+ "format": "nakhil-geography/1",
+ "area": "Giza plateau and the ring around it",
+ "bbox_wgs84": {
+  "lon0": 31.1065,
+  "lon1": 31.1687,
+  "lat0": 29.9483,
+  "lat1": 30.0023
+ },
+ "origin_wgs84": [
+  29.9753,
+  31.1376
+ ],
+ "units": "metres",
+ "up": "+y",
+ "axes": "+x east, +z north, y up, ground y=0",
+ "chunk_grid": "1 km squares, ids \"ix_iz\" from the south-west corner of the box",
+ "size_m": [
+  5997.9,
+  5971.0
+ ],
+ "chunks": [
+  {
+   "id": "0_0",
+   "buildings": 10,
+   "bbox_m": [
+    -2902.7,
+    -2659.3,
+    -2117.1,
+    -1988.0
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/0_0.near.bin",
+     "bytes": 20556,
+     "triangles": 320,
+     "sha1": "d979b92a569ee9b1"
+    },
+    "middle": {
+     "path": "chunks/0_0.middle.bin",
+     "bytes": 12636,
+     "triangles": 188,
+     "sha1": "726f0b56a68ce60b"
+    },
+    "far": {
+     "path": "chunks/0_0.far.bin",
+     "bytes": 4716,
+     "triangles": 56,
+     "sha1": "bb57897ad3aec172"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 6.2,
+    "max": 9.2,
+    "mean_storeys": 1.7
+   }
+  },
+  {
+   "id": "1_0",
+   "buildings": 0,
+   "bbox_m": [
+    -1999.0,
+    -999.0,
+    -2985.5,
+    -1985.5
+   ],
+   "files": {},
+   "height": {}
+  },
+  {
+   "id": "2_0",
+   "buildings": 2,
+   "bbox_m": [
+    -990.8,
+    -919.9,
+    -2280.0,
+    -2248.6
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/2_0.near.bin",
+     "bytes": 2436,
+     "triangles": 38,
+     "sha1": "e3267a041d8c772d"
+    },
+    "middle": {
+     "path": "chunks/2_0.middle.bin",
+     "bytes": 1476,
+     "triangles": 22,
+     "sha1": "93752840cbd70abf"
+    },
+    "far": {
+     "path": "chunks/2_0.far.bin",
+     "bytes": 516,
+     "triangles": 6,
+     "sha1": "faaf97f1bf49fa8f"
+    }
+   },
+   "height": {
+    "min": 6.2,
+    "median": 6.2,
+    "max": 6.2,
+    "mean_storeys": 2.0
+   }
+  },
+  {
+   "id": "3_0",
+   "buildings": 85,
+   "bbox_m": [
+    555.3,
+    995.4,
+    -2960.9,
+    -1988.3
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/3_0.near.bin",
+     "bytes": 133980,
+     "triangles": 2092,
+     "sha1": "2a5497b7e98963d6"
+    },
+    "middle": {
+     "path": "chunks/3_0.middle.bin",
+     "bytes": 81780,
+     "triangles": 1222,
+     "sha1": "c342d93c274785c7"
+    },
+    "far": {
+     "path": "chunks/3_0.far.bin",
+     "bytes": 29580,
+     "triangles": 352,
+     "sha1": "f4a758c317e1b5d4"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 9.2,
+    "max": 15.2,
+    "mean_storeys": 2.8
+   }
+  },
+  {
+   "id": "4_0",
+   "buildings": 286,
+   "bbox_m": [
+    1004.2,
+    2000.5,
+    -2984.7,
+    -1985.5
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/4_0.near.bin",
+     "bytes": 467748,
+     "triangles": 7302,
+     "sha1": "dfd24d9bfd85324f"
+    },
+    "middle": {
+     "path": "chunks/4_0.middle.bin",
+     "bytes": 285708,
+     "triangles": 4268,
+     "sha1": "374c3e5cd631e302"
+    },
+    "far": {
+     "path": "chunks/4_0.far.bin",
+     "bytes": 103668,
+     "triangles": 1234,
+     "sha1": "e3be9a4e659f2eda"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 18.2,
+    "mean_storeys": 3.51
+   }
+  },
+  {
+   "id": "5_0",
+   "buildings": 582,
+   "bbox_m": [
+    2003.1,
+    2987.9,
+    -2984.1,
+    -1988.2
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/5_0.near.bin",
+     "bytes": 966708,
+     "triangles": 15090,
+     "sha1": "55c1978a021da2cb"
+    },
+    "middle": {
+     "path": "chunks/5_0.middle.bin",
+     "bytes": 590628,
+     "triangles": 8822,
+     "sha1": "f8948ec0f134c576"
+    },
+    "far": {
+     "path": "chunks/5_0.far.bin",
+     "bytes": 214548,
+     "triangles": 2554,
+     "sha1": "8c28e5496f83458b"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 4.42
+   }
+  },
+  {
+   "id": "0_1",
+   "buildings": 89,
+   "bbox_m": [
+    -2997.8,
+    -2215.8,
+    -1923.1,
+    -987.8
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/0_1.near.bin",
+     "bytes": 193668,
+     "triangles": 3014,
+     "sha1": "5768198abb1589b7"
+    },
+    "middle": {
+     "path": "chunks/0_1.middle.bin",
+     "bytes": 119268,
+     "triangles": 1774,
+     "sha1": "64df48b499c4fbdd"
+    },
+    "far": {
+     "path": "chunks/0_1.far.bin",
+     "bytes": 44868,
+     "triangles": 534,
+     "sha1": "645bb935bcd19592"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 6.2,
+    "max": 18.2,
+    "mean_storeys": 3.08
+   }
+  },
+  {
+   "id": "1_1",
+   "buildings": 0,
+   "bbox_m": [
+    -1999.0,
+    -999.0,
+    -1985.5,
+    -985.5
+   ],
+   "files": {},
+   "height": {}
+  },
+  {
+   "id": "2_1",
+   "buildings": 1,
+   "bbox_m": [
+    -167.8,
+    -167.8,
+    -1157.7,
+    -1157.7
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/2_1.near.bin",
+     "bytes": 1224,
+     "triangles": 19,
+     "sha1": "ab010222e9ce6282"
+    },
+    "middle": {
+     "path": "chunks/2_1.middle.bin",
+     "bytes": 744,
+     "triangles": 11,
+     "sha1": "4fc1d8c3373a07fb"
+    },
+    "far": {
+     "path": "chunks/2_1.far.bin",
+     "bytes": 264,
+     "triangles": 3,
+     "sha1": "fdf5758a7db5ed04"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 3.2,
+    "max": 3.2,
+    "mean_storeys": 1.0
+   }
+  },
+  {
+   "id": "3_1",
+   "buildings": 188,
+   "bbox_m": [
+    182.1,
+    997.2,
+    -1972.6,
+    -986.2
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/3_1.near.bin",
+     "bytes": 510492,
+     "triangles": 7932,
+     "sha1": "bb0bed5c55ae453d"
+    },
+    "middle": {
+     "path": "chunks/3_1.middle.bin",
+     "bytes": 315732,
+     "triangles": 4686,
+     "sha1": "bf5071e540244144"
+    },
+    "far": {
+     "path": "chunks/3_1.far.bin",
+     "bytes": 120972,
+     "triangles": 1440,
+     "sha1": "f76393c1b86dd6db"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 9.2,
+    "max": 21.2,
+    "mean_storeys": 3.04
+   }
+  },
+  {
+   "id": "4_1",
+   "buildings": 999,
+   "bbox_m": [
+    1002.8,
+    1999.7,
+    -1984.7,
+    -986.6
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/4_1.near.bin",
+     "bytes": 1979628,
+     "triangles": 30840,
+     "sha1": "effa2cbb71c0f8b9"
+    },
+    "middle": {
+     "path": "chunks/4_1.middle.bin",
+     "bytes": 1215948,
+     "triangles": 18112,
+     "sha1": "da460f8c9d69718b"
+    },
+    "far": {
+     "path": "chunks/4_1.far.bin",
+     "bytes": 452268,
+     "triangles": 5384,
+     "sha1": "12c30fbf8cc3907c"
+    }
+   },
+   "height": {
+    "min": 6.2,
+    "median": 18.2,
+    "max": 24.2,
+    "mean_storeys": 5.35
+   }
+  },
+  {
+   "id": "5_1",
+   "buildings": 646,
+   "bbox_m": [
+    2001.1,
+    2996.7,
+    -1983.0,
+    -986.8
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/5_1.near.bin",
+     "bytes": 1125372,
+     "triangles": 17556,
+     "sha1": "a2abaee40740ea26"
+    },
+    "middle": {
+     "path": "chunks/5_1.middle.bin",
+     "bytes": 688692,
+     "triangles": 10278,
+     "sha1": "efb071f451378e70"
+    },
+    "far": {
+     "path": "chunks/5_1.far.bin",
+     "bytes": 252012,
+     "triangles": 3000,
+     "sha1": "5673ef266273ce2d"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 15.2,
+    "max": 24.2,
+    "mean_storeys": 4.9
+   }
+  },
+  {
+   "id": "0_2",
+   "buildings": 147,
+   "bbox_m": [
+    -2996.3,
+    -2051.3,
+    -984.0,
+    14.4
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/0_2.near.bin",
+     "bytes": 323268,
+     "triangles": 5030,
+     "sha1": "66788343f0c87b1d"
+    },
+    "middle": {
+     "path": "chunks/0_2.middle.bin",
+     "bytes": 199188,
+     "triangles": 2962,
+     "sha1": "45c74b3d2435d719"
+    },
+    "far": {
+     "path": "chunks/0_2.far.bin",
+     "bytes": 75108,
+     "triangles": 894,
+     "sha1": "018b93eda83e8efb"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 18.2,
+    "mean_storeys": 3.67
+   }
+  },
+  {
+   "id": "1_2",
+   "buildings": 3,
+   "bbox_m": [
+    -1744.9,
+    -1657.0,
+    -389.5,
+    -295.6
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/1_2.near.bin",
+     "bytes": 4296,
+     "triangles": 67,
+     "sha1": "1bdfd71aad4fe8bd"
+    },
+    "middle": {
+     "path": "chunks/1_2.middle.bin",
+     "bytes": 2616,
+     "triangles": 39,
+     "sha1": "e1c58696e40f0510"
+    },
+    "far": {
+     "path": "chunks/1_2.far.bin",
+     "bytes": 936,
+     "triangles": 11,
+     "sha1": "196221c902fbd72b"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 3.2,
+    "max": 6.2,
+    "mean_storeys": 1.33
+   }
+  },
+  {
+   "id": "2_2",
+   "buildings": 19,
+   "bbox_m": [
+    -949.2,
+    -101.1,
+    -842.2,
+    -2.3
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/2_2.near.bin",
+     "bytes": 41832,
+     "triangles": 651,
+     "sha1": "afb74ceda699cc28"
+    },
+    "middle": {
+     "path": "chunks/2_2.middle.bin",
+     "bytes": 25752,
+     "triangles": 383,
+     "sha1": "404e0cc628cc4565"
+    },
+    "far": {
+     "path": "chunks/2_2.far.bin",
+     "bytes": 9672,
+     "triangles": 115,
+     "sha1": "0e2dc0b21c54b9e0"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 3.2,
+    "max": 9.2,
+    "mean_storeys": 1.47
+   }
+  },
+  {
+   "id": "3_2",
+   "buildings": 823,
+   "bbox_m": [
+    11.4,
+    1000.6,
+    -985.2,
+    13.6
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/3_2.near.bin",
+     "bytes": 1745880,
+     "triangles": 27183,
+     "sha1": "880ae09b00e14fb3"
+    },
+    "middle": {
+     "path": "chunks/3_2.middle.bin",
+     "bytes": 1074000,
+     "triangles": 15985,
+     "sha1": "cfe8abf29e16608a"
+    },
+    "far": {
+     "path": "chunks/3_2.far.bin",
+     "bytes": 402120,
+     "triangles": 4787,
+     "sha1": "91e36d53dbd078ac"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 18.2,
+    "max": 24.2,
+    "mean_storeys": 5.48
+   }
+  },
+  {
+   "id": "4_2",
+   "buildings": 1062,
+   "bbox_m": [
+    1002.7,
+    1999.2,
+    -983.6,
+    11.9
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/4_2.near.bin",
+     "bytes": 2600736,
+     "triangles": 40441,
+     "sha1": "d7f3c2dee4b46682"
+    },
+    "middle": {
+     "path": "chunks/4_2.middle.bin",
+     "bytes": 1605336,
+     "triangles": 23851,
+     "sha1": "163573136b504457"
+    },
+    "far": {
+     "path": "chunks/4_2.far.bin",
+     "bytes": 609936,
+     "triangles": 7261,
+     "sha1": "989ab33b8160a1ad"
+    }
+   },
+   "height": {
+    "min": 6.2,
+    "median": 18.2,
+    "max": 24.2,
+    "mean_storeys": 5.46
+   }
+  },
+  {
+   "id": "5_2",
+   "buildings": 647,
+   "bbox_m": [
+    2002.4,
+    2996.3,
+    -984.1,
+    13.3
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/5_2.near.bin",
+     "bytes": 1525380,
+     "triangles": 23726,
+     "sha1": "fe02f36539f291c7"
+    },
+    "middle": {
+     "path": "chunks/5_2.middle.bin",
+     "bytes": 940860,
+     "triangles": 13984,
+     "sha1": "03debd66f0cc5e3e"
+    },
+    "far": {
+     "path": "chunks/5_2.far.bin",
+     "bytes": 356340,
+     "triangles": 4242,
+     "sha1": "fac375b648b627d9"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 4.58
+   }
+  },
+  {
+   "id": "0_3",
+   "buildings": 390,
+   "bbox_m": [
+    -2997.9,
+    -2002.7,
+    22.1,
+    1013.4
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/0_3.near.bin",
+     "bytes": 818424,
+     "triangles": 12743,
+     "sha1": "f29a16cacd2ae1eb"
+    },
+    "middle": {
+     "path": "chunks/0_3.middle.bin",
+     "bytes": 503424,
+     "triangles": 7493,
+     "sha1": "4513102d28491dfa"
+    },
+    "far": {
+     "path": "chunks/0_3.far.bin",
+     "bytes": 188424,
+     "triangles": 2243,
+     "sha1": "62a136d99ffc383e"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 4.01
+   }
+  },
+  {
+   "id": "1_3",
+   "buildings": 123,
+   "bbox_m": [
+    -1998.9,
+    -1087.2,
+    32.3,
+    1007.9
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/1_3.near.bin",
+     "bytes": 254232,
+     "triangles": 3959,
+     "sha1": "edf54c31e80e8fed"
+    },
+    "middle": {
+     "path": "chunks/1_3.middle.bin",
+     "bytes": 156312,
+     "triangles": 2327,
+     "sha1": "a0674a213c1d4600"
+    },
+    "far": {
+     "path": "chunks/1_3.far.bin",
+     "bytes": 58392,
+     "triangles": 695,
+     "sha1": "1c6687a0e84e4084"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 6.2,
+    "max": 15.2,
+    "mean_storeys": 2.44
+   }
+  },
+  {
+   "id": "2_3",
+   "buildings": 94,
+   "bbox_m": [
+    -949.4,
+    -1.6,
+    204.5,
+    1012.3
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/2_3.near.bin",
+     "bytes": 163596,
+     "triangles": 2552,
+     "sha1": "ee2c6cac4864d5cd"
+    },
+    "middle": {
+     "path": "chunks/2_3.middle.bin",
+     "bytes": 100116,
+     "triangles": 1494,
+     "sha1": "9b1d711256945a4f"
+    },
+    "far": {
+     "path": "chunks/2_3.far.bin",
+     "bytes": 36636,
+     "triangles": 436,
+     "sha1": "482644c8de731e64"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 6.2,
+    "max": 12.2,
+    "mean_storeys": 2.23
+   }
+  },
+  {
+   "id": "3_3",
+   "buildings": 1025,
+   "bbox_m": [
+    15.0,
+    998.4,
+    17.1,
+    1014.5
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/3_3.near.bin",
+     "bytes": 2162844,
+     "triangles": 33676,
+     "sha1": "d81ce116ed8d9857"
+    },
+    "middle": {
+     "path": "chunks/3_3.middle.bin",
+     "bytes": 1330404,
+     "triangles": 19802,
+     "sha1": "d3148fd632c631f4"
+    },
+    "far": {
+     "path": "chunks/3_3.far.bin",
+     "bytes": 497964,
+     "triangles": 5928,
+     "sha1": "5ad46039c58947c7"
+    }
+   },
+   "height": {
+    "min": 6.2,
+    "median": 18.2,
+    "max": 24.2,
+    "mean_storeys": 5.54
+   }
+  },
+  {
+   "id": "4_3",
+   "buildings": 705,
+   "bbox_m": [
+    1001.8,
+    1998.3,
+    15.3,
+    1014.2
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/4_3.near.bin",
+     "bytes": 1901040,
+     "triangles": 29541,
+     "sha1": "2d2ee3c89a7fc6d9"
+    },
+    "middle": {
+     "path": "chunks/4_3.middle.bin",
+     "bytes": 1175520,
+     "triangles": 17449,
+     "sha1": "d880aa122b7077e2"
+    },
+    "far": {
+     "path": "chunks/4_3.far.bin",
+     "bytes": 450000,
+     "triangles": 5357,
+     "sha1": "57a3b8f247bbb368"
+    }
+   },
+   "height": {
+    "min": 6.2,
+    "median": 15.2,
+    "max": 21.2,
+    "mean_storeys": 4.93
+   }
+  },
+  {
+   "id": "5_3",
+   "buildings": 362,
+   "bbox_m": [
+    2007.3,
+    2998.2,
+    15.5,
+    1013.4
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/5_3.near.bin",
+     "bytes": 973056,
+     "triangles": 15121,
+     "sha1": "c14aa65928181fef"
+    },
+    "middle": {
+     "path": "chunks/5_3.middle.bin",
+     "bytes": 601656,
+     "triangles": 8931,
+     "sha1": "9064ef52eeb070a7"
+    },
+    "far": {
+     "path": "chunks/5_3.far.bin",
+     "bytes": 230256,
+     "triangles": 2741,
+     "sha1": "d2f1b44127c4e5f4"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 3.72
+   }
+  },
+  {
+   "id": "0_4",
+   "buildings": 216,
+   "bbox_m": [
+    -2993.6,
+    -2002.7,
+    1016.6,
+    1999.8
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/0_4.near.bin",
+     "bytes": 727272,
+     "triangles": 11283,
+     "sha1": "f8c85ebe0bc235f6"
+    },
+    "middle": {
+     "path": "chunks/0_4.middle.bin",
+     "bytes": 451632,
+     "triangles": 6689,
+     "sha1": "2f5c0d6640452407"
+    },
+    "far": {
+     "path": "chunks/0_4.far.bin",
+     "bytes": 175992,
+     "triangles": 2095,
+     "sha1": "31a54f7e7e5d7776"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 6.2,
+    "max": 18.2,
+    "mean_storeys": 2.69
+   }
+  },
+  {
+   "id": "1_4",
+   "buildings": 142,
+   "bbox_m": [
+    -1998.7,
+    -1006.1,
+    1019.0,
+    2014.1
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/1_4.near.bin",
+     "bytes": 439260,
+     "triangles": 6820,
+     "sha1": "9c235585269ab1b4"
+    },
+    "middle": {
+     "path": "chunks/1_4.middle.bin",
+     "bytes": 272220,
+     "triangles": 4036,
+     "sha1": "02f0c79760ad8595"
+    },
+    "far": {
+     "path": "chunks/1_4.far.bin",
+     "bytes": 105180,
+     "triangles": 1252,
+     "sha1": "df32f5c0d94c47c4"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 6.2,
+    "max": 18.2,
+    "mean_storeys": 2.63
+   }
+  },
+  {
+   "id": "2_4",
+   "buildings": 552,
+   "bbox_m": [
+    -994.4,
+    -2.5,
+    1016.0,
+    2014.3
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/2_4.near.bin",
+     "bytes": 1140552,
+     "triangles": 17763,
+     "sha1": "a343584ae586d924"
+    },
+    "middle": {
+     "path": "chunks/2_4.middle.bin",
+     "bytes": 701112,
+     "triangles": 10439,
+     "sha1": "1006958a2949e96d"
+    },
+    "far": {
+     "path": "chunks/2_4.far.bin",
+     "bytes": 261672,
+     "triangles": 3115,
+     "sha1": "dcd8a815018bbec0"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 24.2,
+    "mean_storeys": 4.58
+   }
+  },
+  {
+   "id": "3_4",
+   "buildings": 622,
+   "bbox_m": [
+    2.7,
+    998.7,
+    1014.7,
+    2014.3
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/3_4.near.bin",
+     "bytes": 1571772,
+     "triangles": 24436,
+     "sha1": "fd0db2a7b4fbe411"
+    },
+    "middle": {
+     "path": "chunks/3_4.middle.bin",
+     "bytes": 970692,
+     "triangles": 14418,
+     "sha1": "7f222d7a16f3af00"
+    },
+    "far": {
+     "path": "chunks/3_4.far.bin",
+     "bytes": 369612,
+     "triangles": 4400,
+     "sha1": "5fc123711d6254fa"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 15.2,
+    "max": 21.2,
+    "mean_storeys": 4.68
+   }
+  },
+  {
+   "id": "4_4",
+   "buildings": 543,
+   "bbox_m": [
+    1002.4,
+    2000.4,
+    1016.5,
+    2010.7
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/4_4.near.bin",
+     "bytes": 1390056,
+     "triangles": 21611,
+     "sha1": "06ac43db30ffecaa"
+    },
+    "middle": {
+     "path": "chunks/4_4.middle.bin",
+     "bytes": 858456,
+     "triangles": 12751,
+     "sha1": "dea9908866015d15"
+    },
+    "far": {
+     "path": "chunks/4_4.far.bin",
+     "bytes": 326856,
+     "triangles": 3891,
+     "sha1": "da8eb8f3ab6e46f8"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 4.36
+   }
+  },
+  {
+   "id": "5_4",
+   "buildings": 472,
+   "bbox_m": [
+    2001.0,
+    2997.5,
+    1014.7,
+    2008.0
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/5_4.near.bin",
+     "bytes": 1524840,
+     "triangles": 23667,
+     "sha1": "77f43d69675abbe9"
+    },
+    "middle": {
+     "path": "chunks/5_4.middle.bin",
+     "bytes": 945840,
+     "triangles": 14017,
+     "sha1": "4c6877e5c997676e"
+    },
+    "far": {
+     "path": "chunks/5_4.far.bin",
+     "bytes": 366840,
+     "triangles": 4367,
+     "sha1": "60ad089300ae9a6a"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 4.21
+   }
+  },
+  {
+   "id": "0_5",
+   "buildings": 206,
+   "bbox_m": [
+    -2986.4,
+    -2000.7,
+    2020.3,
+    2981.5
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/0_5.near.bin",
+     "bytes": 313188,
+     "triangles": 4894,
+     "sha1": "c7ee7ca313839d41"
+    },
+    "middle": {
+     "path": "chunks/0_5.middle.bin",
+     "bytes": 190788,
+     "triangles": 2854,
+     "sha1": "457d659fd6768ce3"
+    },
+    "far": {
+     "path": "chunks/0_5.far.bin",
+     "bytes": 68388,
+     "triangles": 814,
+     "sha1": "c32e96dd53760450"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 9.2,
+    "max": 18.2,
+    "mean_storeys": 3.16
+   }
+  },
+  {
+   "id": "1_5",
+   "buildings": 366,
+   "bbox_m": [
+    -1977.6,
+    -1000.4,
+    2017.3,
+    2985.4
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/1_5.near.bin",
+     "bytes": 822780,
+     "triangles": 12804,
+     "sha1": "f4b84ff400ae6415"
+    },
+    "middle": {
+     "path": "chunks/1_5.middle.bin",
+     "bytes": 506820,
+     "triangles": 7538,
+     "sha1": "2458587e1c03271d"
+    },
+    "far": {
+     "path": "chunks/1_5.far.bin",
+     "bytes": 190860,
+     "triangles": 2272,
+     "sha1": "a0a63bcc80c75d4a"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 24.2,
+    "mean_storeys": 4.21
+   }
+  },
+  {
+   "id": "2_5",
+   "buildings": 974,
+   "bbox_m": [
+    -998.8,
+    0.8,
+    2015.0,
+    2985.4
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/2_5.near.bin",
+     "bytes": 2066508,
+     "triangles": 32176,
+     "sha1": "e78620a864dc36ec"
+    },
+    "middle": {
+     "path": "chunks/2_5.middle.bin",
+     "bytes": 1271148,
+     "triangles": 18920,
+     "sha1": "9c0a7f7c2e4913fe"
+    },
+    "far": {
+     "path": "chunks/2_5.far.bin",
+     "bytes": 475788,
+     "triangles": 5664,
+     "sha1": "a89dd7849b950df9"
+    }
+   },
+   "height": {
+    "min": 6.2,
+    "median": 18.2,
+    "max": 24.2,
+    "mean_storeys": 5.48
+   }
+  },
+  {
+   "id": "3_5",
+   "buildings": 435,
+   "bbox_m": [
+    4.5,
+    997.9,
+    2014.8,
+    2983.7
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/3_5.near.bin",
+     "bytes": 1287456,
+     "triangles": 19993,
+     "sha1": "86818c0d44e1bb2f"
+    },
+    "middle": {
+     "path": "chunks/3_5.middle.bin",
+     "bytes": 797496,
+     "triangles": 11827,
+     "sha1": "f9033cfc360888d7"
+    },
+    "far": {
+     "path": "chunks/3_5.far.bin",
+     "bytes": 307536,
+     "triangles": 3661,
+     "sha1": "9468f5c7ea7a75aa"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 21.2,
+    "mean_storeys": 4.18
+   }
+  },
+  {
+   "id": "4_5",
+   "buildings": 270,
+   "bbox_m": [
+    1010.8,
+    2000.4,
+    2015.1,
+    2984.8
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/4_5.near.bin",
+     "bytes": 1063908,
+     "triangles": 16494,
+     "sha1": "afd3cb6c8f1c403f"
+    },
+    "middle": {
+     "path": "chunks/4_5.middle.bin",
+     "bytes": 661908,
+     "triangles": 9794,
+     "sha1": "74a7f949352c0dad"
+    },
+    "far": {
+     "path": "chunks/4_5.far.bin",
+     "bytes": 259908,
+     "triangles": 3094,
+     "sha1": "d2e46a0bcbb4e810"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 9.2,
+    "max": 21.2,
+    "mean_storeys": 3.27
+   }
+  },
+  {
+   "id": "5_5",
+   "buildings": 403,
+   "bbox_m": [
+    2001.4,
+    2997.1,
+    2024.7,
+    2985.2
+   ],
+   "files": {
+    "near": {
+     "path": "chunks/5_5.near.bin",
+     "bytes": 1189440,
+     "triangles": 18473,
+     "sha1": "21c04d2276615765"
+    },
+    "middle": {
+     "path": "chunks/5_5.middle.bin",
+     "bytes": 736560,
+     "triangles": 10925,
+     "sha1": "441fe93d7f07f46f"
+    },
+    "far": {
+     "path": "chunks/5_5.far.bin",
+     "bytes": 283680,
+     "triangles": 3377,
+     "sha1": "5ecd203fd6daeb1d"
+    }
+   },
+   "height": {
+    "min": 3.2,
+    "median": 12.2,
+    "max": 18.2,
+    "mean_storeys": 3.87
+   }
+  }
+ ],
+ "lod": {
+  "near": "walls + parapet + roof",
+  "middle": "walls + roof",
+  "far": "roof only"
+ },
+ "binary": "little endian: magic GEO1, uint32 nVerts, uint32 nIdx, then Float32 positions[nVerts*3], Float32 normals[nVerts*3], Uint32 indices[nIdx]"
+}

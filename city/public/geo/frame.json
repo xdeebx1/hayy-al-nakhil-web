@@ -1,0 +1,41 @@
+{
+ "units": "metres",
+ "up": "+y",
+ "ground_y": 0.0,
+ "origin_wgs84": {
+  "lon": 29.9753,
+  "lat": 31.1376,
+  "what": "centre of the 6 x 6 km box, not a landmark"
+ },
+ "axes": {
+  "x": "east",
+  "z": "north"
+ },
+ "bbox_wgs84": {
+  "lon0": 31.1065,
+  "lon1": 31.1687,
+  "lat0": 29.9483,
+  "lat1": 30.0023
+ },
+ "corner_local_m": [
+  -2999.0,
+  -2985.5
+ ],
+ "size_m": [
+  5997.9,
+  5971.0
+ ],
+ "projection": "equirectangular about the box centre: x = (lon - lon0) * 111320 * cos(lat0), z = (lat - lat0) * 110574. Error under 0.1% across 6 km.",
+ "reference_point": {
+  "name": "north-east corner of the plateau",
+  "wgs84": [
+   29.9792,
+   31.1342
+  ]
+ },
+ "place": {
+  "what": "Giza plateau, the Sphinx, and the ring of Giza streets to its east",
+  "governorate": "Giza",
+  "country": "Egypt"
+ }
+}

@@ -143,7 +143,6 @@ async function main() {
     if (typeof __spawn !== 'undefined') {
       camera.position.set(__spawn.x, __spawn.y + 1.7, __spawn.z);
       camera.rotation.set(0.0, __spawn.dir, 0);
-      ground.position.y = __spawn.y - 0.4;
     }
 
     scene.add(new THREE.HemisphereLight(0xd8e6ee, 0xb9a888, 1.5));
@@ -158,7 +157,7 @@ async function main() {
       new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     // المستوى تحت الكاميرا مش الوسيط: لو الكاميرا تحت المستوى، السما بتبان من تحت الأرض
-    ground.position.y = 0;
+    ground.position.y = (typeof __spawn !== 'undefined') ? __spawn.y - 0.4 : 0;
     scene.add(ground);
 
     // مباني: نمرّر مرة واحدة، ونجمّع في ثلاث فئات ارتفاع

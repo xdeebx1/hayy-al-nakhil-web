@@ -519,6 +519,8 @@ export function mergeList(list) {
 // دمج ميش البيت حسب المادة: ٦٠ نداء رسم للبيت بقوا ١٠–١٢. البيت ساكن، فالدمج آمن.
 export function mergeByMaterial(root) {
   root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const rel = new THREE.Matrix4();
   const buckets = new Map();
   const victims = [];
   root.traverse((o) => {
@@ -529,7 +531,7 @@ export function mergeByMaterial(root) {
     let b = buckets.get(key);
     if (!b) { b = { mat: o.material, geos: [], cast: false, receive: false }; buckets.set(key, b); }
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    g.applyMatrix4(o.matrixWorld);
+    g.applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld));
     b.geos.push(g);
     if (o.castShadow) b.cast = true;
     if (o.receiveShadow) b.receive = true;

@@ -236,15 +236,20 @@ async function init() {
       const v = gltf.scene;
       const bb = new THREE.Box3().setFromObject(v);
       v.position.y -= bb.min.y;              // العجل على الأرض بالظبط
+      const paint = new Map();   // صبغة واحدة لكل مادة دهان، عشان الدمج يلقطها في ميش واحد
       v.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
         // صبغة الهيكل بس — الزجاج والعجل والأنوار تفضل زي ما هي
         if (o.material && /\.paint$/i.test(o.material.name || '') && o.material.color) {
-          o.material = o.material.clone();
-          o.material.color.setHex(tint);
+          const key = o.material.uuid;
+          let m = paint.get(key);
+          if (!m) { m = o.material.clone(); m.color.setHex(tint); paint.set(key, m); }
+          o.material = m;
         }
       });
+      // دمج أجزاء العربية حسب المادة: ~٣٠ نداء للعربية بقوا ٤–٨
+      mergeByMaterial(v);
       const holder = new THREE.Group();
       holder.add(v);
       holder.position.set(vx, kit.lines.roadY, vz);

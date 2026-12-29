@@ -144,7 +144,8 @@ async function init() {
     ['cycle',     3.05,  -34,  Math.PI,    0x2f4a35],
   ];
   app.vehicles = [];
-  for (const [name, vx, vz, ry, tint] of VEHICLES) {
+  // العربيات ٩ ميجا — بتحمّل بعد ما الشارع يظهر، مش قبله
+  const loadVehicles = () => { for (const [name, vx, vz, ry, tint] of VEHICLES) {
     new GLTFLoader().load(`./assets/models/vehicles/${name}.glb`, (gltf) => {
       const v = gltf.scene;
       const bb = new THREE.Box3().setFromObject(v);
@@ -165,7 +166,8 @@ async function init() {
       scene.add(holder);
       app.vehicles.push(holder);
     }, undefined, (e) => console.error('VEHICLE FAIL', name, e.message));
-  }
+  } };
+  setTimeout(loadVehicles, 2000);
   // ---- ناس ----
   try {
     const gltf = await new GLTFLoader().loadAsync('./assets/people.glb');

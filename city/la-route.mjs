@@ -61,6 +61,20 @@ function parseEdges(b) {
   return out;
 }
 
+function parseWidths(b) {
+  const dv = new DataView(b);
+  const n = dv.getUint32(8, true);
+  const out = new Float32Array(n);
+  let o = 12;
+  for (let i = 0; i < n; i++) {
+    const sug = dv.getUint16(o + 12, true) * DL;
+    const conf = dv.getUint8(o + 16);
+    out[i] = sug > 0 ? sug : 0;
+    o += 18;
+  }
+  return out;
+}
+
 function prismGeo(pts, h, y0) {
   // سقف + جدران، مثلثات مباشرة — أسرع من ExtrudeGeometry لعشرات الآلاف
   const pos = [];
@@ -98,13 +112,15 @@ function inside(pts, x, z) {
 
 async function main() {
   try {
-    const [bb, nb, eb, cls] = await Promise.all([
+    const [bb, nb, eb, cls, wb] = await Promise.all([
       buf('./la/buildings.bin'), buf('./la/street_nodes.bin'),
       buf('./la/street_edges.bin'), fetch('./la/street_classes.json').then((r) => r.json()),
+      buf('./la/street_widths.bin').catch(() => null),
     ]);
     const buildings = parseBuildings(bb);
     const nodes = parseNodes(nb);
     const edges = parseEdges(eb);
+    const widths = wb ? parseWidths(wb) : null;
     // ارتفاع الأرض: وسيط ارتفاعات المباني في خلية ٥٠ م، تعبئة الفراغات ثم تنعيم
     const HF = (() => {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;
@@ -262,8 +278,12 @@ async function main() {
 
     // شوارع: شرائط بعرضها الحقيقي
     const roadPos = [];
-    for (const e of edges) {
-      const w = Math.max(2, e.w);
+    let measuredW = 0;
+    for (let ei = 0; ei < edges.length; ei++) {
+      const e = edges[ei];
+      const mw = widths && widths[ei] > 0 ? widths[ei] : 0;
+      if (mw) measuredW++;
+      const w = Math.max(2, mw || e.w);
       for (let i = 0; i < e.idx.length - 1; i++) {
         const a = e.idx[i] * 2, b = e.idx[i + 1] * 2;
         const ax = nodes[a], az = nodes[a + 1], bx = nodes[b], bz = nodes[b + 1];
@@ -283,6 +303,7 @@ async function main() {
     roadMesh.frustumCulled = false;
     scene.add(roadMesh);
     window.__roadTris = roadPos.length / 9;
+    window.__measuredW = measuredW;
     rg.computeBoundingBox();
     const RB = rg.boundingBox;
     window.__roadBox = RB ? [RB.min.x, RB.min.y, RB.min.z, RB.max.x, RB.max.y, RB.max.z].map((v) => Math.round(v)).join(',') : 'none';
@@ -347,7 +368,7 @@ async function main() {
       camera.rotation.set(pitch, yaw, 0);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' مثلث طريق · ارتفاع ' + Math.round(localElev) + 'م' +
+      if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + Math.round(window.__roadTris || 0) + ' مثلث طريق · ' + (window.__measuredW || 0) + ' عرض مقيس · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

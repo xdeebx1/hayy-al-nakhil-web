@@ -301,13 +301,20 @@ async function init() {
     cam.pos.x = Math.max(-6.4, Math.min(6.4, cam.pos.x));
     cam.pos.z = Math.max(-58, Math.min(52, cam.pos.z));
     cam.pos.y = 1.70;
+    const moving = !!(len > 0.001 || cam.look || dragging);
+    if (moving) cam.dirty = true;
     camera.position.copy(cam.pos);
     camera.rotation.set(0, 0, 0);
     camera.rotateY(cam.yaw);
     camera.rotateX(cam.pitch);
-    kit.update(dt, camera);
-    renderer.render(scene, camera);
+    // مش بنرسم غير لما الكاميرا تتحرك — صفحة ساكنة مش بتاكل المعالج
+    if (cam.dirty) {
+      cam.dirty = false;
+      kit.update(dt, camera);
+      renderer.render(scene, camera);
+    }
   }
+  cam.dirty = true;
   let last = performance.now();
   (function loop(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;

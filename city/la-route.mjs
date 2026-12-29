@@ -105,6 +105,7 @@ async function main() {
     const buildings = parseBuildings(bb);
     const nodes = parseNodes(nb);
     const edges = parseEdges(eb);
+    let ROADY = 0;
     // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
     const q = new URLSearchParams(location.search);
     const SPAWN = [1884.8, 3356.8];
@@ -149,7 +150,6 @@ async function main() {
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-    let ROADY = 0;
     const GROUND = elevs.length ? Math.round(elevs[Math.floor(elevs.length / 2)]) : 85;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000),
       new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1 }));

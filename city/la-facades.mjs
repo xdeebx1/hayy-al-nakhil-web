@@ -26,7 +26,9 @@ function boxInto(out, cx, cy, cz, sx, sy, sz, nx, nz, ox, oz) {
   q([ax, y1, az], [bx, y1, bz], [cx2, y1, cz2], [dx, y1, dz]);
 }
 
-export function buildFacades({ buildings = [], houses = null, spawn, radius = 150, ground = 0, kitSpace = false }) {
+let SUNXZ = [0.3, -1];
+export function buildFacades({ buildings = [], houses = null, spawn, radius = 150, ground = 0, kitSpace = false, sun = null }) {
+  if (sun) { const l = Math.hypot(sun[0], sun[1]) || 1; SUNXZ = [sun[0] / l, sun[1] / l]; }
   const frame = [], glass = [], trim = [], door = [], shadow = [];
   let near = 0, windows = 0, storeys = 0;
 
@@ -220,6 +222,21 @@ export function buildFacades({ buildings = [], houses = null, spawn, radius = 15
     g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
     if (arr.__colors) g.setAttribute('color', new THREE.Float32BufferAttribute(arr.__colors, 3));
     g.computeVertexNormals();
+    if (name === 'facade-glass') {
+      // معظم الزجاج داكن، قليل يلتقط السماء، والوجه المقابل للشمس أفتح — حسب اتجاه الجدار لا الصدفة
+      const nrm = g.attributes.normal, pa = g.attributes.position, ca = g.attributes.color;
+      if (ca) {
+        for (let i = 0; i < pa.count; i++) {
+          const nx = nrm.getX(i), nz = nrm.getZ(i);
+          const facing = Math.max(0, nx * SUNXZ[0] + nz * SUNXZ[1]);
+          const hq = Math.abs(Math.sin(pa.getX(i) * 12.9898 + pa.getZ(i) * 78.233 + pa.getY(i) * 37.719) * 43758.5453) % 1;
+          const pick = hq < 0.20 ? 1.35 : hq < 0.46 ? 0.72 : 0.30;
+          const v = pick * (0.55 + 0.75 * facing);
+          ca.setXYZ(i, v * 0.96, v * 0.985, v);
+        }
+        ca.needsUpdate = true;
+      }
+    }
     const m = new THREE.Mesh(g, mat);
     m.name = name;
     m.castShadow = true;
@@ -239,22 +256,6 @@ export function buildFacades({ buildings = [], houses = null, spawn, radius = 15
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x3a332b });
   const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3f34, roughness: 0.7, metalness: 0 });
 
-  // تدرّج انعكاس: الزجاج الأعلى يأخذ سما أعلى، والأرضي يبقى أعمق
-  if (glass.length) {
-    let mn = 1e9, mx = -1e9;
-    for (let i = 1; i < glass.length; i += 3) { const y = glass[i]; if (y < mn) mn = y; if (y > mx) mx = y; }
-    const span = Math.max(1, mx - mn);
-    const gc = new Float32Array(glass.length);
-    for (let i = 1; i < glass.length; i += 3) {
-      const t = Math.min(1, Math.max(0, (glass[i] - mn) / span));
-      // تفاوت لكل نافذة على حدة: نفس الزجاج لا يتكرر بنفس القيمة في الشارع
-      const px2 = glass[i - 1], pz2 = glass[i + 1];
-      const hq = Math.abs(Math.sin(px2 * 12.9898 + pz2 * 78.233 + glass[i] * 37.719) * 43758.5453) % 1;
-      const v = (0.34 + 0.92 * Math.pow(t, 0.7)) * (0.74 + 0.52 * hq);
-      gc[i - 1] = v * 0.97; gc[i] = v * 0.99; gc[i + 1] = v;
-    }
-    glass.__colors = gc;
-  }
   for (const [arr, mat, name] of [[glass, glassMat, 'facade-glass'], [frame, frameMat, 'facade-frame'], [trim, trimMat, 'facade-trim'], [door, doorMat, 'facade-door'], [shadow, shadowMat, 'facade-sillshadow']]) {
     const m = mk(arr, mat, name);
     if (m) group.add(m);

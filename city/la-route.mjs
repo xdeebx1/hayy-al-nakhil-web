@@ -557,7 +557,9 @@ async function main() {
 
     // واجهات المباني القريبة: خطوط طوابق، نوافذ، طابق أرضي، إفريز — أربع هندسات مدموجة
     if (q.get('facades') !== '0') {
-      const fac = buildFacades({ buildings, spawn: SPAWN, radius: Number(q.get('facr') || 150), ground: GROUND });
+      const sp = kit.sun ? kit.sun.position : null;
+      const sunXZ = sp ? [sp.x - kit.group.position.x, sp.z - kit.group.position.z] : null;
+      const fac = buildFacades({ buildings, spawn: SPAWN, radius: Number(q.get('facr') || 150), ground: GROUND, sun: sunXZ });
       scene.add(fac);
       // جدران البيوت الجانبية: نفس الواجهة على الوجهين المتعامدين مع الشارع
       const facH = buildFacades({ buildings: [], houses: houseBoxes, spawn: [0, 0], radius: 1e9, ground: 0, kitSpace: true });

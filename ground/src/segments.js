@@ -320,10 +320,15 @@ export function createStreetNetwork(kit, opts = {}) {
       // sized to the widest street swallows a 4 m lane whole; a hull cannot.
       const apts = [];
       for (const q of n.info) {
-        const t = n.trim.get(q.s) || 0;
-        for (const sgn of [1, -1]) apts.push([n.p[0] + q.d[0] * t + q.d[1] * sgn * q.w, n.p[1] + q.d[1] * t - q.d[0] * sgn * q.w]);
+        // the hull follows the road into the node, at the same reduced trim the road sweeps to, so no
+        // wedge can open between the apron and a street's asphalt
+        for (const k of [0.3, 1]) {
+          const t = (n.trim.get(q.s) || 0) * k;
+          for (const sgn of [1, -1]) apts.push([n.p[0] + q.d[0] * t + q.d[1] * sgn * q.w, n.p[1] + q.d[1] * t - q.d[0] * sgn * q.w]);
+        }
       }
       n.apron = convexHull(apts);
+      n.gore = [];
 
       // pavement corner between each adjacent pair, with its kerb, so a junction has a corner rather
       // than two pavements stopping and a bare asphalt gore between them
@@ -350,9 +355,13 @@ export function createStreetNetwork(kit, opts = {}) {
         const onRoad = n.info.some((q) => q !== a && q !== b &&
           Math.abs((c0[0] - n.p[0]) * q.d[1] - (c0[1] - n.p[1]) * q.d[0]) < q.w + 0.3);
         const okPoly = poly.length >= 3 && area2(poly) > 2.0 && !onRoad && !insideHull(n.apron, c0);
+        // where the two road edges cross: the apron must reach this point or a wedge of bare ground
+        // shows between the roads (a gore), which is what node D looked like before
+        const ck = lineX(ka, a.d, kb, b.d);
+        if (ck && Math.hypot(ck[0] - n.p[0], ck[1] - n.p[1]) < 40) n.gore.push(ck);
         if (okPoly) {
           flatPoly(poly, a.s.kerbH, paverMat, 1.2, 'corner-walk');
-          wallStrip([ka, kb], 0.02, a.s.kerbH, kerbMat, 0.9, 'corner-kerb');
+          wallStrip(ck ? [ka, ck, kb] : [ka, kb], 0.02, a.s.kerbH, kerbMat, 0.9, 'corner-kerb');
           const outer = poly.reduce((best, q) => (Math.hypot(q[0] - n.p[0], q[1] - n.p[1]) > Math.hypot(best[0] - n.p[0], best[1] - n.p[1]) ? q : best), poly[0]);
           a.corners[(na[0] * P(a.d)[0] + na[1] * P(a.d)[1]) > 0 ? 1 : -1] = outer;
           b.corners[(nb[0] * P(b.d)[0] + nb[1] * P(b.d)[1]) > 0 ? 1 : -1] = outer;
@@ -360,7 +369,8 @@ export function createStreetNetwork(kit, opts = {}) {
       }
       // the apron: the convex hull of every street's road edge at its own trim distance. A disc sized
       // to the widest street swallows a 4 m lane whole; a hull cannot.
-      flatPoly(n.apron, 0.021, roadMat, 4.5, 'junction');
+      // the apron covers the gore too: the hull of the road edges plus where those edges cross
+      flatPoly(n.gore.length ? convexHull(apts.concat(n.gore)) : n.apron, 0.021, roadMat, 4.5, 'junction');
     }
 
     const wallLines = [];
@@ -391,14 +401,17 @@ export function createStreetNetwork(kit, opts = {}) {
       // gap, but no kerb, pavement or wall line, or its pavement sits on the road as an island
       const stub = total - ra - rb < 8.0;
       if (s.surface === 'dirt') {
-        sweepPath(path, 1, [[-halfW, 0.015], [halfW, 0.015]], dirtMat, 2.0, 'lane-' + (s.id || ''));
+        sweepPath(trimEnds(pts, ra * 0.3, rb * 0.3), 1, [[-halfW, 0.015], [halfW, 0.015]], dirtMat, 2.0, 'lane-' + (s.id || ''));
         for (let i2 = 0; i2 < path.length - 1; i2++) {
           laneEdge(path[i2], path[i2 + 1], 1, halfW, 1.7 + i2);
           laneEdge(path[i2], path[i2 + 1], -1, halfW, 4.3 + i2);
         }
         continue;
       }
-      sweepPath(path, 1, [[-halfW, 0.02], [halfW, 0.02]], roadMat, 4.5, 'road-' + (s.id || ''));
+      // the road reaches further into the node than the pavement does: a junction is asphalt, and a
+      // road trimmed back to the same line as its kerb leaves a wedge of bare ground in the gore
+      const roadPath = trimEnds(pts, ra * 0.3, rb * 0.3);
+      sweepPath(roadPath, 1, [[-halfW, 0.02], [halfW, 0.02]], roadMat, 4.5, 'road-' + (s.id || ''));
       if (stub) continue;
       // a bend pinches the inside of a swept surface, so the wall line has to use the same miter the
       // pavement does or it lands on the pavement at every corner
@@ -413,6 +426,20 @@ export function createStreetNetwork(kit, opts = {}) {
         sweepPath(path, side, [[halfW, 0.02], [halfW, s.kerbH], [halfW + s.kerbW, s.kerbH]], kerbMat, 0.9, 'kerb');
         sweepPath(path, side, [[halfW + s.kerbW, s.kerbH], [halfW + s.kerbW + walk, s.kerbH]], paverMat, 1.2, 'walk');
         const off = halfW + s.kerbW + walk;
+        // a pavement that stops at a junction stops with a kerb return, not in mid-air over the road
+        for (const [endIdx, isStart] of [[0, true], [path.length - 1, false]]) {
+          const e = path[endIdx];
+          const d = isStart
+            ? [path[1][0] - e[0], path[1][1] - e[1]]
+            : [e[0] - path[path.length - 2][0], e[1] - path[path.length - 2][1]];
+          const L = Math.hypot(d[0], d[1]) || 1;
+          const dd = [d[0] / L, d[1] / L], nn2 = [dd[1] * side, -dd[0] * side];
+          if (!(isStart ? ra > 0 : rb > 0)) continue;
+          wallStrip([
+            [e[0] + nn2[0] * (halfW + s.kerbW) * mit[endIdx], e[1] + nn2[1] * (halfW + s.kerbW) * mit[endIdx]],
+            [e[0] + nn2[0] * off * mit[endIdx], e[1] + nn2[1] * off * mit[endIdx]],
+          ], 0.02, s.kerbH, kerbMat, 0.9, 'pavement-return');
+        }
         // one wall line per straight run, so a bend in the street hands back two lines, not a chord
         for (let i2 = 0; i2 < path.length - 1; i2++) {
           const a = path[i2], b = path[i2 + 1];

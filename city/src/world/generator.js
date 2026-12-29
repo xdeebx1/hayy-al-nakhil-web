@@ -1,6 +1,6 @@
 // المولّد: بصمة حقيقية + بروفايل حي -> عمارة. نفس buildHouse بتاع الشارع، فالجودة واحدة.
 import * as THREE from 'three';
-import { buildHouse, mergeByMaterial } from '../../../game/src/buildings.js';
+import { buildHouse, mergeByMaterial, box } from '../../../game/src/buildings.js';
 
 export const PROFILES = {
   cairo: {
@@ -57,7 +57,8 @@ export function buildFromRecipe(mats, rec) {
 
 export function massingFor(rec, mats) {
   const h = rec.floors * rec.floorH;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(rec.w, h, rec.d), mats.wallSand);
+  // UV بالمتر مش ٠..١، وإلا الملمس بيتمدّد على المباني العالية
+  const m = new THREE.Mesh(box(rec.w, h, rec.d, 1.6), mats.wallSand);
   m.position.set(rec.pos[0], h / 2, rec.pos[1]);
   m.rotation.y = rec.rot;
   return m;

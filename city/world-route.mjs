@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { makeMaterials } from './src/materials.js';
 import { PROFILES, recipeFor, buildFromRecipe, massingFor } from './src/world/generator.js';
+import { createGroundKit } from '../ground/src/kit.js';
+import { createStreetNetwork } from '../ground/src/segments.js';
 
 const root = document.getElementById('world-root');
 const hud = document.getElementById('world-hud');
@@ -22,6 +24,12 @@ async function main() {
     const near = buildings
       .map((b) => ({ b, d: Math.hypot(b.centroid[0] - CENTRE[0], b.centroid[1] - CENTRE[1]) }))
       .sort((a, b) => a.d - b.d);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    root.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xc9d6dd);
@@ -51,32 +59,32 @@ async function main() {
 
     const loader = new THREE.TextureLoader();
     const mats = makeMaterials(loader);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000),
+
+    // أرضية الكيت: أسفلت وأرصفة وبردورات حقيقية، من شبكة الشوارع مش من شريط واحد
+    const kit = createGroundKit({ scene, renderer, length: 1, roadWidth: 7.2, walkWidth: 3.4,
+      basePath: './ground/textures_half' });
+    kit.group.visible = false;              // بنستخدم شبكة الشوارع بدل الشريط الواحد
+    const net = createStreetNetwork(kit, { renderer });
+    let segCount = 0;
+    for (const st2 of streets) {
+      const line = st2.centreline;
+      if (!line || line.length < 2) continue;
+      if (!line.some((p) => Math.hypot(p[0] - CENTRE[0], p[1] - CENTRE[1]) < MID)) continue;
+      net.addSegment({
+        id: st2.id, points: line,
+        roadWidth: Math.max(4, st2.width_m || 8), walk: 3.0,
+        surface: /track|path|footway|service/i.test(st2.highway || '') ? 'unpaved' : 'asphalt',
+      });
+      segCount++;
+    }
+    const built = net.build();
+    scene.add(built.group);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000),
       new THREE.MeshStandardMaterial({ color: 0xc9b795, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
     scene.add(ground);
-
-    // شوارع كشرائط
-    const pos = [];
-    for (const s of streets) {
-      const line = s.centreline;
-      if (!line || line.length < 2) continue;
-      const hw = Math.max(3, (s.width_m || 8) / 2);
-      const near2 = line.some((p) => Math.hypot(p[0] - CENTRE[0], p[1] - CENTRE[1]) < MID);
-      if (!near2) continue;
-      for (let i = 0; i < line.length - 1; i++) {
-        const a = line[i], b = line[i + 1];
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const len = Math.hypot(dx, dz) || 1;
-        const nx = (-dz / len) * hw, nz = (dx / len) * hw;
-        pos.push(a[0] + nx, 0.06, a[1] + nz, a[0] - nx, 0.06, a[1] - nz, b[0] + nx, 0.06, b[1] + nz);
-        pos.push(a[0] - nx, 0.06, a[1] - nz, b[0] - nx, 0.06, b[1] - nz, b[0] + nx, 0.06, b[1] + nz);
-      }
-    }
-    const rg = new THREE.BufferGeometry();
-    rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    rg.computeVertexNormals();
-    scene.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x8d8983, roughness: 1 })));
 
     // المباني: أقرب ٤٠ بالتفصيل الكامل، والباقي كتل
     let full = 0, massed = 0;
@@ -88,11 +96,6 @@ async function main() {
       else { scene.add(massingFor(rec, mats)); massed++; }
     }
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(1);
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    root.appendChild(renderer.domElement);
     const cv = renderer.domElement;
     cv.style.touchAction = 'none';
 
@@ -130,7 +133,7 @@ async function main() {
       camera.rotation.set(pitch, yaw, 0);
       renderer.render(scene, camera);
       frames++;
-      if (frames === 1) setHud(full + ' مبنى كامل · ' + massed + ' كتلة · ' + buildings.length + ' بصمة' +
+      if (frames === 1) setHud(full + ' مبنى كامل · ' + massed + ' كتلة · ' + segCount + ' شارع · ' + buildings.length + ' بصمة' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };
     requestAnimationFrame(loop);

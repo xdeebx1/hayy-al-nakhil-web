@@ -24,6 +24,7 @@ await esbuild.build({entryPoints:['world-route.mjs'],bundle:true,minify:false,fo
 cpSync('world.html','dist/world/index.html');
 cpSync('public/geo','dist/world/geo',{recursive:true});
 cpSync('assets','dist/world/assets',{recursive:true});
+cpSync('../ground/textures_half','dist/world/ground/textures_half',{recursive:true});
 cpSync('assets','dist/assets',{recursive:true});
 cpSync('../ground/src','dist/ground/src',{recursive:true});
 cpSync('../ground/textures','dist/ground/textures',{recursive:true});

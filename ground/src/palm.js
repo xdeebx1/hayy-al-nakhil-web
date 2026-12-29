@@ -211,22 +211,49 @@ export function createPalm(opts = {}) {
 // Place palms along a pavement with the kit's own API.
 // A palm in a continuous slab reads as pasted on. Real ones sit in a cut-out: a square of soil with a
 // concrete ring round it, which is the detail that plants the tree in the ground.
-function treeWell(size = 1.25, ring = 0.13) {
+// A tree well is an opening in the paving, not a frame lying on top of it. The pavement is a single
+// plane, so the opening is faked the way games do it: soil just above the surface, a flush frame whose
+// inner edge drops into the pit, and a shadow ring inside the frame. At eye height it reads as a hole;
+// at a grazing angle the frame's own lip and the shadow do the work.
+export function treeWell(size = 1.4, ring = 0.14) {
   const g = new THREE.Group();
   g.name = 'tree-well';
-  const soil = new THREE.MeshStandardMaterial({ color: 0x4a3d2e, roughness: 1.0, metalness: 0 });
-  const kerb = new THREE.MeshStandardMaterial({ color: 0x9a9386, roughness: 0.95, metalness: 0 });
-  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(size, size), soil);
+  const soil = new THREE.MeshStandardMaterial({ color: 0x3f3428, roughness: 1.0, metalness: 0 });
+  const kerb = new THREE.MeshStandardMaterial({ color: 0xa9a29a, roughness: 0.95, metalness: 0 });
+
+  const inner = size / 2 - ring;
+
+  // the soil, with a gradient that darkens toward the pit walls so the surface does not read as a disc
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g2 = c.getContext('2d');
+  const grd = g2.createRadialGradient(32, 32, 4, 32, 32, 32);
+  grd.addColorStop(0, '#4b3f31');
+  grd.addColorStop(0.7, '#3a3025');
+  grd.addColorStop(1, '#241d16');
+  g2.fillStyle = grd; g2.fillRect(0, 0, 64, 64);
+  const soilTex = new THREE.CanvasTexture(c);
+  soilTex.colorSpace = THREE.SRGBColorSpace;
+  const dirt = new THREE.Mesh(new THREE.CircleGeometry(inner + 0.004, 28), new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1, metalness: 0 }));
   dirt.rotation.x = -Math.PI / 2;
-  dirt.position.y = -0.055;
+  dirt.position.y = 0.002;
   dirt.receiveShadow = true;
   g.add(dirt);
-  const half = size / 2 + ring / 2;
+
+  // the shadow the frame casts into the pit, which is what sells the depth
+  const shadow = new THREE.Mesh(new THREE.RingGeometry(inner - 0.09, inner + 0.006, 28),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.004;
+  g.add(shadow);
+
+  // the frame: flush with the slabs, dropping away into the pit on its inner face
+  const half = size / 2 - ring / 2;
   for (let i = 0; i < 4; i++) {
     const horiz = i < 2;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(horiz ? size + ring * 2 : ring, 0.075, horiz ? ring : size + ring * 2), kerb);
-    b.position.set(horiz ? 0 : (i === 2 ? -half : half), 0.0, horiz ? (i === 0 ? -half : half) : 0);
-    b.receiveShadow = true;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(horiz ? size : ring, 0.075, horiz ? ring : size), kerb);
+    b.position.set(horiz ? 0 : (i === 2 ? -half : half), -0.033, horiz ? (i === 0 ? -half : half) : 0);
+    b.castShadow = false; b.receiveShadow = true;
     g.add(b);
   }
   return g;
@@ -248,7 +275,7 @@ export function createPalmRow(kit, opts = {}) {
     group.add(palm);
     if (wells) {
       const w = treeWell();
-      w.position.set(p.x, p.y + 0.06, p.z);
+      w.position.set(p.x, p.y, p.z);
       group.add(w);
     }
   }

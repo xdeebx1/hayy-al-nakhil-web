@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { createGroundKit } from '../ground/src/kit.js';
 import { createResidentialKit } from '../ground/src/residential.js';
-import { createVegetationProvider } from '../ground/src/vegetation/index.js';
+import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
 
 const root = document.getElementById('la-root');
@@ -335,14 +335,12 @@ async function main() {
         const spec = speciesOf(kind);
         const [h0, h1] = PALM_H[kind] || TREE_H[kind] || [spec.defaultHeight, spec.defaultHeight];
         const h = between(h0, h1);
-        const nominal = crownRadiusOf(spec);
         const p = kit.onWalk(side, z0, pitInset + between(-0.1, 0.1));
         treeItems.push({
           kind,
           // القاعدة تُغرز في تراب الحوض (٠٫١٤٦) لا على سطح الرصيف (٠٫١٨)، وإلا بدت الشجرة طائرة
-          x: p.x, y: kit.lines.walkTop - 0.035, z: p.z + between(-0.55, 0.55),
-          height: h,
-          radius: nominal * (h / spec.defaultHeight) * between(0.92, 1.06),
+          x: p.x, y: 0.150, z: p.z + between(-0.55, 0.55),
+          height: h,          // الوحدة تضبط الحجم على الارتفاع المطلوب؛ لا مقياس فوقها
           yaw: trnd() * Math.PI * 2,
           tint: between(0.9, 1.08),
           seed: Math.floor(trnd() * 1e6),
@@ -352,6 +350,36 @@ async function main() {
     const walkTrees = veg(treeItems, { kit });
     walkTrees.name = 'walk-trees';
     kit.group.add(walkTrees);
+    // قياس الجذع من الهندسة نفسها (?measure=1): القطر عند ١٫٣ م والارتفاع المبني
+    if (q.get('measure') === '1') {
+      const ref = {};
+      for (const [kind, h] of [['londonPlane', 14.5], ['ficus', 9.5], ['olive', 6.2], ['mexicanFanPalm', 16], ['canaryPalm', 11]]) {
+        const g = createTree(kind, h, 1234);
+        g.updateMatrixWorld(true);
+        const bb = new THREE.Box3().setFromObject(g);
+        const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+        let r13 = 0, rBase = 0;
+        const v = new THREE.Vector3();
+        g.traverse((o) => {
+          if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+          const mn = (o.material && o.material.name) || '';
+          if (!mn.startsWith('veg-bark')) return;      // الجذع والفروع فقط، لا أوراق
+          const pos = o.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+            const d = Math.hypot(v.x - cx, v.z - cz);
+            if (Math.abs(v.y - 1.3) < 0.05) r13 = Math.max(r13, d);
+            if (v.y < 0.35) rBase = Math.max(rBase, d);
+          }
+        });
+                // في المشهد تُقاس الشجرة بمقياس الوحدة: scaleXZ = radius/nominal، scaleY = h/defaultHeight
+        const spec = speciesOf(kind), nominal = crownRadiusOf(spec);
+        const scaleXZ = (nominal * (h / spec.defaultHeight) * 1.0) / nominal;
+        const scaleY = h / spec.defaultHeight;
+        ref[kind] = { h, builtHeight: +(bb.max.y * scaleY).toFixed(2), dia13: +(r13 * 2 * scaleXZ).toFixed(2), diaBase: +(rBase * 2 * scaleXZ).toFixed(2) };
+      }
+      window.__trunk = ref;
+    }
     window.__veg = {
       trees: treeItems.length, pitsSkipped,
       unknown: walkTrees.userData.unknownKinds,

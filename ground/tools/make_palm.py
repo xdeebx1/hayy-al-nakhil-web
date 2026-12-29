@@ -54,36 +54,57 @@ def make_frond_atlas():
     img.save(f"{OUT}/palm_frond_1024.png")
 
 def make_trunk():
+    """A Washingtonia's trunk is a crisscross of old leaf bases: irregular, shallow, low contrast, and
+    shaggier and darker toward the base. The old map was a regular high-contrast diamond lattice, which
+    reads as a pattern printed on a cylinder rather than as bark."""
     W, H = 512, 1024
-    img = Image.new("RGB", (W, H), (108, 90, 68))
+    base = (163, 154, 138)
+    img = Image.new("RGB", (W, H), base)
     d = ImageDraw.Draw(img)
     rng = random.Random(5)
     for y in range(H):
         for x in range(0, W, 3):
-            j = rng.randint(-10, 10)
-            d.line([x, y, x + 3, y], fill=(108 + j, 90 + j, 68 + j))
-    # diamond / leaf-base pattern: staggered rows of slanted plates
-    row_h = 86
-    for r in range(H // row_h + 2):
-        y = r * row_h
-        off = (row_h // 2) if r % 2 else 0
-        for c in range(-1, 7):
-            x = c * 96 + off
-            # plate: a shallow diamond with a dark groove around it
-            pts = [(x, y + row_h * 0.5), (x + 48, y + 6), (x + 96, y + row_h * 0.5), (x + 48, y + row_h - 6)]
-            d.polygon(pts, fill=(126, 104, 76))
-            d.line(pts + [pts[0]], fill=(66, 54, 40), width=5)
-            d.line([(x + 30, y + row_h * 0.42), (x + 62, y + row_h * 0.42)], fill=(96, 78, 58), width=2)
-    # grime at the base of the trunk (bottom of the texture)
-    for i in range(140):
-        y = H - rng.randint(0, 190)
-        x = rng.randint(0, W)
-        r = rng.randint(3, 16)
-        d.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6], fill=(84, 72, 56))
+            j = rng.randint(-7, 7)
+            d.line([x, y, x + 3, y], fill=(base[0] + j, base[1] + j, base[2] + j))
+    # leaf-base plates: rows of shallow chevrons, every one of them a different size, angle and tone,
+    # and the rows drift so the lattice never lines up
+    y = -40
+    while y < H:
+        row_h = rng.randint(62, 104)
+        off = rng.randint(0, 120)
+        x = -120 + off
+        while x < W + 120:
+            w = rng.randint(74, 132)
+            t = (y + row_h * 0.5) / H
+            # shaggier and darker toward the base: more plates, more contrast, more overlap
+            depth = 0.35 + 0.65 * min(1.0, t)
+            # bleached by the sun: the plates differ in tone, not in shadow, so the range is small
+            # and centred on the base rather than sitting below it
+            tone = int(-4 + 9 * (1 - depth) + rng.randint(-5, 5))
+            fill = (base[0] + tone, base[1] + tone, base[2] + int(tone * 0.9))
+            cx = x + w * 0.5
+            top = y + rng.randint(4, 14)
+            bot = y + row_h - rng.randint(2, 10)
+            pts = [(x, y + row_h * 0.52 + rng.randint(-6, 6)), (cx, top), (x + w, y + row_h * 0.52 + rng.randint(-6, 6)), (cx, bot)]
+            d.polygon(pts, fill=fill)
+            # a shallow shadow under the lower edge only: a groove round the whole plate is what made
+            # the old one read as an incision
+            shade = tuple(max(0, v - 12) for v in fill)
+            d.line([pts[0], pts[3], pts[2]], fill=shade, width=2)
+            # the odd scar where a frond tore away
+            if rng.random() < 0.10:
+                sr = rng.randint(4, 9)
+                d.ellipse([cx - sr, (top + bot) / 2 - sr, cx + sr, (top + bot) / 2 + sr],
+                          fill=(base[0] - 12, base[1] - 11, base[2] - 10))
+            x += w - rng.randint(6, 22)
+        y += row_h - rng.randint(4, 16)
     img = img.filter(ImageFilter.SMOOTH)
     img.save(f"{OUT}/palm_trunk_1024.png")
+    img.resize((256, 512), Image.LANCZOS).save("textures_half/palm_trunk_1024.png")
+
 
 if __name__ == "__main__":
     make_frond_atlas()
+    make_trunk()
     make_trunk()
     print("wrote textures/palm_frond_1024.png and textures/palm_trunk_1024.png")

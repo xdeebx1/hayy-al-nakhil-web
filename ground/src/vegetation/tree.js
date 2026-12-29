@@ -137,6 +137,13 @@ function growLimb(ctx, start, dir0, length, radius, level, path) {
     radii.push(radius * (1 - 0.42 * (i / segs)));
   }
 
+  // A terminal twig ends inside its own foliage, not past it.
+  if (level >= ctx.maxLevel && pts.length > 1) {
+    const last = pts[pts.length - 1];
+    const prev = pts[pts.length - 2];
+    last.lerp(prev, 0.10);
+  }
+
   ctx.branches.push({ pts, radii, level });
   ctx.stats.branches++;
 
@@ -190,6 +197,7 @@ function addLeafClusters(ctx, leafBuilder, flowerBuilder) {
     const trng = new Rng(hashSeed('cluster:' + ctx.seed + ':' + tip.path));
     if (trng.next() > lod.cardKeep) continue;
     const nClusters = Math.max(1, Math.round(randInt(trng, L.clustersPerTip) * (lod.cardKeep < 1 ? 1 : 1)));
+    let placed = 0;
     for (let c = 0; c < nClusters; c++) {
       const cRng = new Rng(hashSeed('cl:' + ctx.seed + ':' + tip.path + ':' + c));
       const center = tip.p.clone()
@@ -227,6 +235,25 @@ function addLeafClusters(ctx, leafBuilder, flowerBuilder) {
           segs: lod.cardSegs,
         });
         ctx.stats.cards++;
+        placed++;
+      }
+
+      if (placed === 0) {
+        const toC2 = tip.p.clone().sub(env.center);
+        const dirC = toC2.clone().normalize();
+        const anchor = env.center.clone().addScaledVector(dirC, env.radiusAt(dirC) * 0.93);
+        for (let k = 0; k < 2; k++) {
+          const r2 = new Rng(hashSeed('fallback:' + ctx.seed + ':' + tip.path + ':' + k));
+          const nrm = randomUnit(r2).multiplyScalar(0.5).addScaledVector(dirC, 0.85).normalize();
+          const right = perpendicular(nrm);
+          right.applyAxisAngle(nrm, r2.range(0, Math.PI * 2));
+          const up = new THREE.Vector3().crossVectors(nrm, right).normalize();
+          const size = baseCard * r2.range(0.7, 1.0);
+          card(leafBuilder, anchor.clone().addScaledVector(randomUnit(r2), size * 0.3), right, up, size, size, [0.82, 0.84, 0.78], {
+            normal: nrm, bend: r2.range(-0.2, 0.2), segs: lod.cardSegs,
+          });
+          ctx.stats.cards++;
+        }
       }
 
       // Flower clusters sit on the outside of the crown only.
@@ -292,6 +319,7 @@ function addTrunk(ctx, barkBuilder) {
       p = p.clone().addScaledVector(d, trunkH / segs);
     }
     ctx.branches.push({ pts, radii, level: -1 });
+    if (!ctx.trunkProfile) ctx.trunkProfile = { pts: pts.map((q) => q.clone()), radii: radii.slice() };
 
     if (ctx.maxLevel >= 0) {
       const P0 = spec.levels[0];
@@ -347,7 +375,17 @@ function addTrunk(ctx, barkBuilder) {
 // ------------------------------------------------------------------- build
 
 export function buildBroadleaf(spec, height, seed, lodIndex, opts = {}) {
-  const lod = LOD_LEVELS[clamp(lodIndex | 0, 0, LOD_LEVELS.length - 1)];
+  const base = LOD_LEVELS[clamp(lodIndex | 0, 0, LOD_LEVELS.length - 1)];
+  const ov = spec.lod;
+  const i = clamp(lodIndex | 0, 0, LOD_LEVELS.length - 1);
+  const lod = ov
+    ? {
+        ...base,
+        cardsPer: ov.cardsPer ? ov.cardsPer[i] ?? base.cardsPer : base.cardsPer,
+        cardKeep: ov.cardKeep ? ov.cardKeep[i] ?? base.cardKeep : base.cardKeep,
+        cardScale: ov.cardScale ? ov.cardScale[i] ?? base.cardScale : base.cardScale,
+      }
+    : base;
   const ctx = {
     spec,
     height,
@@ -374,7 +412,7 @@ export function buildBroadleaf(spec, height, seed, lodIndex, opts = {}) {
   const uvScale = 1 / (spec.barkScale || 1);
   for (const b of ctx.branches) {
     const r = b.radii[0];
-    const radial = clamp(Math.round((r > 0.22 ? 9 : r > 0.10 ? 7 : 5) * lod.radial), 3, 10);
+    const radial = clamp(Math.round((r > 0.22 ? 12 : r > 0.10 ? 8 : 5) * lod.radial), 3, 14);
     const tint = b.level === -1 ? 1.0 : 0.94 + 0.10 * ((b.pts[0].x * 7.3 + b.pts[0].z * 3.1) % 1 + 1) % 1;
     tube(bark, b.pts, b.radii, {
       radial,
@@ -390,6 +428,7 @@ export function buildBroadleaf(spec, height, seed, lodIndex, opts = {}) {
     flower: flower ? flower.build() : null,
     stats: { ...ctx.stats, branchTris: bark.triCount, leafTris: leaf.triCount, flowerTris: flower ? flower.triCount : 0 },
     crown: { center: ctx.env.center.clone(), rx: ctx.env.rx, ry: ctx.env.ry, rz: ctx.env.rz },
+    trunk: ctx.trunkProfile || null,
     height,
   };
   return out;

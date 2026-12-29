@@ -15,7 +15,7 @@ import { buildHedge, buildGroundCover, buildFlowerClump } from './small.js';
 import { barkMaps, leafTexture } from './textures.js';
 import { hashSeed } from './rng.js';
 
-export { SPECIES, SPECIES_IDS, LOD_LEVELS };
+export { SPECIES, SPECIES_IDS, LOD_LEVELS, speciesOf, crownRadiusOf };
 
 // Distance bands in metres: near / mid / far / impostor.
 export const LOD_DISTANCES = [45, 130, 340];
@@ -83,8 +83,53 @@ export function materialsFor(spec) {
   return out;
 }
 
+// Height normalisation: the growth model does not land exactly on the nominal
+// height (a palm's fronds arch above its trunk, a broadleaf crown stops short of
+// its envelope), so every tree is scaled once, uniformly, to the height the
+// caller asked for. The scale is shared across all four LODs of the same tree so
+// LOD switches never change size.
+const heightScaleCache = new Map();
+
+function normaliseHeight(kind, height, seed, lod, res) {
+  const key = kind + '|' + height.toFixed(3) + '|' + seed;
+  let k = heightScaleCache.get(key);
+  if (k === undefined) {
+    if (lod !== 0) return res;
+    let top = 0;
+    for (const part of ['bark', 'leaf', 'flower', 'dead']) {
+      const g = res[part];
+      if (!g) continue;
+      const p = g.attributes.position.array;
+      for (let i = 1; i < p.length; i += 3) if (p[i] > top) top = p[i];
+    }
+    k = top > 0.01 ? height / top : 1;
+    k = Math.max(0.5, Math.min(2.0, k));
+    heightScaleCache.set(key, k);
+  }
+  if (Math.abs(k - 1) > 1e-4) {
+    for (const part of ['bark', 'leaf', 'flower', 'dead']) {
+      const g = res[part];
+      if (!g) continue;
+      g.scale(k, k, k);
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+    }
+    if (res.trunk) {
+      for (const q of res.trunk.pts) q.multiplyScalar(k);
+      for (let i = 0; i < res.trunk.radii.length; i++) res.trunk.radii[i] *= k;
+    }
+    res.heightScale = k;
+  }
+  return res;
+}
+
 function buildGeometry(kind, height, seed, lod) {
   const spec = speciesOf(kind);
+  const res = buildGeometryRaw(kind, height, seed, lod, spec);
+  return normaliseHeight(kind, height, seed, lod, res);
+}
+
+function buildGeometryRaw(kind, height, seed, lod, spec) {
   switch (spec.category) {
     case 'palm': return buildPalm(spec, height, seed, lod);
     case 'hedge': return buildHedge(spec, height, seed, lod);
@@ -129,7 +174,7 @@ export function createTree(kind, height, seed = 1, opts = {}) {
   const spec = speciesOf(kind);
   const h = height ?? spec.defaultHeight;
   const mats = materialsFor(spec);
-  const distances = opts.lodDistances || LOD_DISTANCES;
+  const distances = opts.lodDistances || (spec.lod && spec.lod.distances) || LOD_DISTANCES;
   const group = new THREE.Group();
   group.name = 'veg-tree:' + kind;
 

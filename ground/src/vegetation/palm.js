@@ -202,6 +202,7 @@ export function buildPalm(spec, height, seed, lodIndex) {
   }
 
   return {
+    trunk: { pts: pts.map((q) => q.clone()), radii: radii.slice() },
     bark: bark.build(),
     leaf: frond.build(),
     flower: null,

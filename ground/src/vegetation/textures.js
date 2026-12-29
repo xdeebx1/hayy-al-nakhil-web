@@ -41,10 +41,10 @@ function barkPixel(kind, u, v, fbm, fine) {
     case 'lenticel': {
       const n = fbm(u, v, 4);
       const streak = fine(u * 0.55, v * 7, 3);
-      const lent = smoothstep(0.60, 0.74, fine(u * 0.5, v * 22, 2));
-      let h = 0.45 + 0.22 * (n - 0.5) + 0.06 * streak + 0.22 * lent;
+      const lent = smoothstep(0.66, 0.82, fine(u * 0.45, v * 9, 2)) * 0.22;
+      let h = 0.45 + 0.30 * (n - 0.5) + 0.10 * streak + 0.035 * lent;
       let base = mul(hex(0x6f6455), 0.86 + 0.28 * n);
-      base = mix(base, hex(0x8f8672), lent * 0.75);
+      base = mix(base, hex(0x8f8672), lent * 0.30);
       base = mul(base, 0.92 + 0.14 * streak);
       return [h, base[0], base[1], base[2]];
     }
@@ -140,12 +140,16 @@ export function barkMaps(kind, size = 512) {
     for (let x = 0; x < S; x++) {
       const u = x / S;
       const [h, r, g, b] = barkPixel(kind, u, v, fbm, fine);
+      // Large-scale drift: breaks the one-metre texture repeat so a trunk does
+      // not read as a stack of identical rings at close range.
+      const drift = (fbm(u * 0.7 + 0.13, v * 0.22 + 0.41, 2) - 0.5) * 2;
       const i = y * S + x;
-      height[i] = h;
+      height[i] = h * (1 + drift * 0.25);
       const o = i * 4;
-      img.data[o] = r;
-      img.data[o + 1] = g;
-      img.data[o + 2] = b;
+      const dg = 1 + drift * 0.16;
+      img.data[o] = r * dg;
+      img.data[o + 1] = g * dg;
+      img.data[o + 2] = b * dg;
       img.data[o + 3] = 255;
     }
   }
@@ -154,7 +158,7 @@ export function barkMaps(kind, size = 512) {
   // Normal map from the height field (wrapping, so the tile stays seamless).
   const { c: nc, ctx: nctx } = canvas2d(S);
   const nimg = nctx.createImageData(S, S);
-  const strength = 3.2;
+  const strength = kind === 'lenticel' || kind === 'smooth' ? 1.1 : 3.0;
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
       const xm = (x - 1 + S) % S, xp = (x + 1) % S;

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { loadTextures } from './textures.js';
-import { createSky } from './sky.js';
+import { createGroundLighting, TIME_PRESETS } from './lighting.js';
+import { treeWell } from './palm.js';
+export { TIME_PRESETS } from './lighting.js';
 
 const D2R = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -14,31 +16,11 @@ function mulberry32(a) {
   };
 }
 
-// ---------------------------------------------------------------- light keys
-// one entry per hour; setTimeOfDay() blends the two neighbours
-const KEYS = [
-  { h: 0,    sunEl: 42, sunAz: 210, sun: '#93a9d6', power: 0.22, zenith: '#04070e', horizon: '#0c1524', haze: '#152238', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0a101c', fogD: 0.0072, hemiSky: '#18223a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.30, lamps: 1 },
-  { h: 5.2,  sunEl: 2,  sunAz: 95,  sun: '#ff8a4c', power: 0.55, zenith: '#1b2a4d', horizon: '#7d5f5a', haze: '#c08a68', hazeAmount: 0.80, cloud: 0.35, night: 0.55, fog: '#6b5a52', fogD: 0.0085, hemiSky: '#3d4a63', hemiGround: '#241d18', hemi: 0.35, exposure: 1.25, lamps: 0.55 },
-  { h: 7.0,  sunEl: 16, sunAz: 102, sun: '#ffd2a1', power: 1.55, zenith: '#3d6aa8', horizon: '#e0cdb8', haze: '#e8d8c4', hazeAmount: 0.75, cloud: 0.30, night: 0.0, fog: '#cbbfae', fogD: 0.0060, hemiSky: '#bfbbb0', hemiGround: '#7d7361', hemi: 0.55, exposure: 1.05, lamps: 0.0 },
-  { h: 12.0, sunEl: 34, sunAz: 236, sun: '#fff2dc', power: 3.35, zenith: '#2f66bd', horizon: '#cddbe8', haze: '#ddd6c6', hazeAmount: 1.0, cloud: 0.55, night: 0.0, fog: '#cfc7b6', fogD: 0.0058, hemiSky: '#cbc7bd', hemiGround: '#928778', hemi: 0.60, exposure: 0.96, lamps: 0.0 },
-  { h: 16.0, sunEl: 19, sunAz: 236, sun: '#ffdfb4', power: 2.25, zenith: '#3a70bb', horizon: '#d9d3c6', haze: '#e9dfcd', hazeAmount: 0.92, cloud: 0.40, night: 0.0, fog: '#d6cebd', fogD: 0.0058, hemiSky: '#c8c5bb', hemiGround: '#8c8270', hemi: 0.55, exposure: 0.98, lamps: 0.0 },
-  { h: 18.0, sunEl: 5,  sunAz: 262, sun: '#ffb070', power: 1.45, zenith: '#1d3252', horizon: '#b89490', haze: '#9e9a9c', hazeAmount: 0.72, cloud: 0.5, night: 0.12, fog: '#6d6f76', fogD: 0.0044, hemiSky: '#5a6270', hemiGround: '#332f2e', hemi: 0.34, exposure: 1.02, lamps: 0.3 },
-  { h: 19.3, sunEl: -2, sunAz: 268, sun: '#a86a4e', power: 0.18, zenith: '#0f1b2c', horizon: '#4c525f', haze: '#555a63', hazeAmount: 0.62, cloud: 0.3, night: 0.70, fog: '#343740', fogD: 0.0076, hemiSky: '#2f3440', hemiGround: '#191a1c', hemi: 0.32, exposure: 1.20, lamps: 0.85 },
-  { h: 21.0, sunEl: 30, sunAz: 290, sun: '#8fa6d2', power: 0.20, zenith: '#050a14', horizon: '#0e1728', haze: '#182740', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0b1220', fogD: 0.0072, hemiSky: '#19233a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.32, lamps: 1 },
-  { h: 24,   sunEl: 42, sunAz: 210, sun: '#93a9d6', power: 0.22, zenith: '#04070e', horizon: '#0c1524', haze: '#152238', hazeAmount: 0.45, cloud: 0.10, night: 1.0, fog: '#0a101c', fogD: 0.0072, hemiSky: '#18223a', hemiGround: '#0b0e14', hemi: 0.30, exposure: 1.30, lamps: 1 },
-];
-
-export const TIME_PRESETS = { noon: 12, afternoon: 16, dusk: 18.1, night: 22 };
-
-function sunDirection(el, az, out = new THREE.Vector3()) {
-  const e = el * D2R, a = az * D2R;
-  return out.set(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)).normalize();
-}
 
 export function createGroundKit(opts = {}) {
   const {
     scene, renderer,
-    basePath,
+    basePath, textures: sharedTextures,
     length = 220,
     roadWidth = 12,
     walkWidth = 5.4,
@@ -47,7 +29,8 @@ export function createGroundKit(opts = {}) {
   } = opts;
   if (!scene || !renderer) throw new Error('createGroundKit needs { scene, renderer }');
 
-  const T = opts.textures || loadTextures(basePath);   // مشاركة الخامات بين عدة مقاطع
+  // a second strip can share the first strip's textures instead of decoding them again
+  const T = opts.textures || loadTextures(basePath);
   const rnd = mulberry32(seed);
   const group = new THREE.Group();
   group.name = 'nakhil-ground';
@@ -521,56 +504,15 @@ export function createGroundKit(opts = {}) {
     group.add(inst);
   }
 
-  // tree pits: recessed soil with a concrete frame
-  const frameMat = new THREE.MeshStandardMaterial({ map: T.pitFrame, color: 0x8a8884, roughness: 0.96, metalness: 0 });
+  // أحواض الشجر من patch 34: فتحة مزيفة في البلاط، ترابها فوق السطح وإطارها مستوٍ مع البلاط
   for (const s of [-1, 1]) {
     for (const z of pitZ) {
       const cx = s * (halfW + kerbW + effWalk * 0.62);
-      const soil = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), soilMat);
-      soil.rotation.x = -Math.PI / 2;
-      soil.position.set(cx, 0.146, z);
-      soil.receiveShadow = true;
-      group.add(soil);
-      for (const [dx, dz, w, l] of [[0.53, 0, 0.12, 1.18], [-0.53, 0, 0.12, 1.18], [0, 0.53, 1.18, 0.12], [0, -0.53, 1.18, 0.12]]) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.075, l), frameMat);
-        f.position.set(cx + dx, 0.16, z + dz);
-        f.castShadow = true; f.receiveShadow = true;
-        group.add(f);
-      }
-      // a chipped corner or two
-      for (let c = 0; c < 2; c++) {
-        const chip = new THREE.Mesh(new THREE.BoxGeometry(0.05 + rnd() * 0.05, 0.045, 0.05 + rnd() * 0.05), frameMat);
-        chip.position.set(cx + (rnd() > 0.5 ? 0.53 : -0.53) + (rnd() - 0.5) * 0.4, 0.178,
-          z + (rnd() > 0.5 ? 0.53 : -0.53) + (rnd() - 0.5) * 0.4);
-        chip.rotation.set(rnd() * 0.4, rnd() * 3, rnd() * 0.4);
-        chip.castShadow = true;
-        group.add(chip);
-      }
+      const well = treeWell(1.4, 0.14);
+      well.position.set(cx, 0.156, z);
+      group.add(well);
     }
   }
-
-  // loose gravel ringed inside every pit frame, so the bed reads as earth and not a plate
-  const gravelMat = new THREE.MeshStandardMaterial({ color: 0x3f3a33, roughness: 1.0, metalness: 0 });
-  const gravelGeo = new THREE.DodecahedronGeometry(0.032, 0);
-  const gravel = new THREE.InstancedMesh(gravelGeo, gravelMat, pitZ.length * 2 * 26);
-  let gi = 0;
-  for (const s of [-1, 1]) {
-    for (const z of pitZ) {
-      const cx = s * (halfW + kerbW + effWalk * 0.62);
-      for (let k = 0; k < 26; k++) {
-        const a = rnd() * Math.PI * 2, rr = 0.34 + rnd() * 0.16;
-        dummy.position.set(cx + Math.cos(a) * rr, 0.150 + rnd() * 0.014, z + Math.sin(a) * rr);
-        dummy.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-        dummy.scale.setScalar(0.45 + rnd() * 1.0);
-        dummy.updateMatrix();
-        gravel.setMatrixAt(gi, dummy.matrix);
-        gi++;
-      }
-    }
-  }
-  gravel.count = gi;
-  gravel.receiveShadow = true;
-  group.add(gravel);
 
   // ---------------------------------------------------------------- street furniture
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x3a3d3f, roughness: 0.55, metalness: 0.75 });
@@ -693,139 +635,30 @@ export function createGroundKit(opts = {}) {
   chips.castShadow = false;
   group.add(chips);
 
-  // ---------------------------------------------------------------- sky + sun
-  const sky = createSky(renderer, T);
-  group.add(sky.mesh);
+  // ---------------------------------------------------------------- light rig
+  // The first kit creates the rig; every later kit is handed it and creates nothing. Two suns, two
+  // hemispheres and two environment maps in one scene is what made a second strip go dark.
+  const ownsLighting = !(opts.lighting || (opts.share && opts.share.lighting));
+  const lighting = opts.lighting || (opts.share && opts.share.lighting) || createGroundLighting({ scene, renderer, textures: T });
+  const { sky, sun, hemi, state } = lighting;
+  if (opts.lighting) lighting.update(opts.camera);
 
-  // a small warm bounce, so a surface the sun has left keeps its own colour instead of going to
-  // whatever colour the sky is
-  const bounce = new THREE.AmbientLight(0xcfc2a9, 0.20);
-  bounce.name = 'bounce';
-  scene.add(bounce);
+  // this kit's own material work, driven by the shared clock
+  lighting.onTimeOfDay((st) => {
+    puddleMat.color.copy(puddleDay).lerp(puddleNight, st.lamps);
+    puddleMat.opacity = 0.86 * (1 - st.lamps);
+    puddleMat.envMapIntensity = 2.2 - 1.5 * st.lamps;
+    headMat.emissiveIntensity = st.lamps * 6.5;
+    poolMat.opacity = st.lamps * 0.8;
+    for (const pl of lampLights) pl.intensity = st.lamps * 95;
+    for (const kl of kerbLights) kl.intensity = st.lamps * 7;
+  });
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
-  hemi.name = 'hemi';
-  scene.add(hemi);
-
-  const sun = new THREE.DirectionalLight(0xffffff, 3);
-  sun.name = 'sun';
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
-  const sc = sun.shadow.camera;
-  // wide across the street (both pavements and the buildings behind them), long along it, so a
-  // 34 degree sun can throw a shadow the full width of the carriageway
-  sc.left = -72; sc.right = 72; sc.top = 120; sc.bottom = -120; sc.near = 1; sc.far = 520;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.06;
-  sun.shadow.radius = 2;
-  scene.add(sun);
-  scene.add(sun.target);
-
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  scene.fog = new THREE.FogExp2(0xcfd8e0, 0.0034);
-
-  const C = (hex) => new THREE.Color(hex);
-  const state = {
-    sunDir: new THREE.Vector3(), sunColor: C('#fff6e6'), power: 3,
-    zenith: C('#2f66bd'), horizon: C('#cddbe8'), haze: C('#e3e8ea'), hazeAmount: 0.85,
-    cloud: 0.28, night: 0, fog: C('#cfd8e0'), fogD: 0.0034,
-    hemiSky: C('#cbc7bd'), hemiGround: C('#928778'), hemiInt: 0.6,
-    exposure: 0.92, lamps: 0, hour: 12,
-  };
-
-  function blendKeys(h) {
-    let a = KEYS[0], b = KEYS[KEYS.length - 1];
-    for (let i = 0; i < KEYS.length - 1; i++) {
-      if (h >= KEYS[i].h && h <= KEYS[i + 1].h) { a = KEYS[i]; b = KEYS[i + 1]; break; }
-    }
-    const t = a === b ? 0 : (h - a.h) / (b.h - a.h);
-    const n = (k) => lerp(a[k], b[k], t);
-    state.hour = h;
-    state.sunDir.copy(sunDirection(n('sunEl'), n('sunAz')));
-    state.sunColor.copy(C(a.sun)).lerp(C(b.sun), t);
-    state.power = n('power');
-    state.zenith.copy(C(a.zenith)).lerp(C(b.zenith), t);
-    state.horizon.copy(C(a.horizon)).lerp(C(b.horizon), t);
-    state.haze.copy(C(a.haze)).lerp(C(b.haze), t);
-    state.hazeAmount = n('hazeAmount');
-    state.cloud = n('cloud');
-    state.night = n('night');
-    state.fog.copy(C(a.fog)).lerp(C(b.fog), t);
-    state.fogD = n('fogD');
-    state.hemiSky.copy(C(a.hemiSky)).lerp(C(b.hemiSky), t);
-    state.hemiGround.copy(C(a.hemiGround)).lerp(C(b.hemiGround), t);
-    state.hemiInt = n('hemi');
-    state.exposure = n('exposure');
-    state.lamps = n('lamps');
-    state.sunEl = n('sunEl');
-  }
-
-  // Lamps and shop interiors come up on their own curve, driven by the hour, not by a keyframe
-  // lerp. The point of the curve is the overlap: the lamps are already glowing while the sky is
-  // still blue, and only reach full after the last of the light has gone.
-  const smoothstep = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-  function lampCurve(h) {
-    if (h >= 17.15 && h < 19.4) return smoothstep((h - 17.15) / 2.25);   // evening rise
-    if (h >= 19.4 || h < 5.05) return 1;                                 // full night
-    if (h < 6.70) return 1 - smoothstep((h - 5.05) / 1.65);              // morning fall
-    return 0;
-  }
-
-  function setTimeOfDay(h) {
-    blendKeys(((h % 24) + 24) % 24);
-    state.lamps = lampCurve(state.hour);
-    const u = sky.uniforms;
-    u.uZenith.value.copy(state.zenith);
-    u.uHorizon.value.copy(state.horizon);
-    u.uHaze.value.copy(state.haze);
-    u.uHazeAmount.value = state.hazeAmount;
-    u.uSunColor.value.copy(state.sunColor);
-    u.uSunDir.value.copy(state.sunDir);
-    u.uSunPower.value = Math.max(state.power / 3, 0.02);
-    u.uNight.value = state.night;
-    u.uCloud.value = state.cloud;
-
-    sun.color.copy(state.sunColor);
-    sun.intensity = state.power;
-    // below moon level the directional shadow is just a grey smudge on the road; the lamps light it anyway
-    sun.castShadow = state.power > 0.6;
-    sun.position.copy(state.sunDir).multiplyScalar(160);
-    sun.target.position.set(0, 0, 0);
-
-    hemi.color.copy(state.hemiSky);
-    hemi.groundColor.copy(state.hemiGround);
-    hemi.intensity = state.hemiInt;
-
-    // Fade the puddles out as the lamps come up. A mirror with no sky left in it is a black hole in
-    // the asphalt, and a wet patch is not worth a hole. By night they are gone.
-    puddleMat.color.copy(puddleDay).lerp(puddleNight, state.lamps);
-    puddleMat.opacity = 0.86 * (1 - state.lamps);
-    puddleMat.envMapIntensity = 2.2 - 1.5 * state.lamps;
-
-    scene.fog.color.copy(state.fog);
-    scene.fog.density = state.fogD;
-    renderer.toneMappingExposure = state.exposure;
-
-    headMat.emissiveIntensity = state.lamps * 6.5;
-    poolMat.opacity = state.lamps * 0.8;
-    for (const pl of lampLights) pl.intensity = state.lamps * 95;
-    for (const kl of kerbLights) kl.intensity = state.lamps * 7;
-
-    scene.environment = sky.updateEnvironment();
-    for (const m of [roadMat, kerbMat, gutterMat, paverMat]) m.needsUpdate = false;
-    return state;
-  }
+  const setTimeOfDay = (h) => lighting.setTimeOfDay(h);
 
   const clockStart = performance.now();
   function update(dt, camera) {
-    if (camera) {
-      sun.position.copy(camera.position).addScaledVector(state.sunDir, 150);
-      sun.target.position.set(camera.position.x, camera.position.y, camera.position.z);
-      sun.target.updateMatrixWorld();
-      sky.mesh.position.set(camera.position.x, 0, camera.position.z);
-    }
+    lighting.update(camera);
     // faint lamp flicker so the pools are not perfectly flat
     if (state.lamps > 0.05) {
       const t = (performance.now() - clockStart) / 1000;
@@ -856,12 +689,12 @@ export function createGroundKit(opts = {}) {
   setTimeOfDay(TIME_PRESETS.noon);
 
   return {
-    group, sky, sun, hemi, state, materials: { roadMat, kerbMat, gutterMat, paverMat },
+    group, sky, sun, hemi, state, lighting, materials: { roadMat, kerbMat, gutterMat, paverMat },
     lines, onWalk, onRoad, outward, along, textures: T,
     setTimeOfDay, update, presets: TIME_PRESETS,
     dispose() {
       group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      sky.dispose();
+      if (ownsLighting) lighting.dispose();
     },
   };
 }

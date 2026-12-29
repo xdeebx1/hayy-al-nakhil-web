@@ -174,7 +174,16 @@ async function main() {
     if (best) {
       const mid = best.idx[Math.floor(best.idx.length / 2)] * 2;
       const nxt = best.idx[Math.min(best.idx.length - 1, Math.floor(best.idx.length / 2) + 1)] * 2;
-      camera.position.set(nodes[mid], GROUND + 1.6, nodes[mid + 1]);
+      // نقف على الأرض المحلية: ارتفاع أقرب مبنى، مش المستوى الوسيط
+      const px = nodes[mid], pz = nodes[mid + 1];
+      let bd = 1e9, localElev = GROUND;
+      for (const b of buildings) {
+        if (!b.pts.length) continue;
+        const cx = b.pts[0][0], cz = b.pts[0][1];
+        const d = (cx - px) * (cx - px) + (cz - pz) * (cz - pz);
+        if (d < bd) { bd = d; localElev = b.elev; }
+      }
+      camera.position.set(px, localElev + 1.6, pz);
       const yaw = Math.atan2(nodes[nxt] - nodes[mid], nodes[nxt + 1] - nodes[mid + 1]);
       camera.rotation.set(-0.02, yaw, 0);
     }

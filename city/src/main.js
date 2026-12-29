@@ -427,6 +427,7 @@ async function init() {
   let last = performance.now();
   let acc = 0;
   app.frames = 0;
+  app.t0 = performance.now();
   app.fpsTarget = TARGET_FPS;
   (function loop(t) {
     requestAnimationFrame(loop);
@@ -437,11 +438,34 @@ async function init() {
     if (acc < FRAME_MS) return;
     const step = Math.min(0.05, acc / 1000);
     acc = 0;
-    tick(step);
-    kit.update(step, camera);
-    renderer.render(scene, camera);
-    app.frames++;
+    try {
+      tick(step);
+      kit.update(step, camera);
+      renderer.render(scene, camera);
+      app.frames++;
+    } catch (err) {
+      app.frameErrors = (app.frameErrors || 0) + 1;
+      if (app.frameErrors === 1) {
+        const msg = 'frame error: ' + (err && err.message ? err.message : String(err));
+        console.error(msg, err);
+        if (window.__rtFail) window.__rtFail(msg);
+      }
+    }
   })(last);
+  // حارس: لو الفريمات وقفت والتاب مفتوح، الرسالة تظهر على الشاشة مش تسكت
+  let lastSeenFrames = -1, stalls = 0;
+  setInterval(() => {
+    if (!app.ready || document.hidden) { lastSeenFrames = app.frames; stalls = 0; return; }
+    if (app.frames === lastSeenFrames) {
+      stalls++;
+      if (stalls >= 3 && window.__rtFail) {
+        window.__rtFail('الرسم اتوقف — ' + app.frames + ' فريم من ' + Math.round((performance.now() - app.t0) / 1000) + ' ثانية' +
+          (app.frameErrors ? '، و' + app.frameErrors + ' فريم فشل' : ''));
+      }
+    } else { stalls = 0; }
+    lastSeenFrames = app.frames;
+  }, 1000);
+
   // رجوع من الخلفية: بنرسم فريم فورًا بدل ما نستنى
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { last = performance.now(); acc = FRAME_MS; }

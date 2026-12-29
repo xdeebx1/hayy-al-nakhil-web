@@ -21,6 +21,9 @@ canvas{display:block}
 </style>
 </head>
 <body>
+<div id="rt" style="position:fixed;left:0;right:0;top:0;z-index:60;display:none;padding:8px 12px;
+  background:rgba(120,20,14,.92);color:#ffe9e2;font:600 12px/1.5 ui-monospace,monospace;direction:ltr;
+  white-space:pre-wrap;word-break:break-word"></div>
 <div id="boot">
   <h1>حيّ النخيل</h1>
   <div class="bar"><i id="bootbar"></i></div>
@@ -44,7 +47,20 @@ canvas{display:block}
     err.textContent = String(text || 'unknown error');
     pct.textContent = '';
   };
+  // أي خطأ بعد ما الشارع يظهر لازم يبان بالكلام على الشاشة
+  window.__errs = [];
+  window.__rtFail = function (text) {
+    var t = String(text || 'unknown error');
+    var el = document.getElementById('rt');
+    if (el) { el.style.display = 'block'; el.textContent = t; }
+    var boot = document.getElementById('boot');
+    if (boot && !boot.classList.contains('gone')) window.__bootFail(t);
+    try { window.__errs.push({ t: Date.now(), msg: t }); } catch (e2) {}
+  };
   window.addEventListener('error', function (e) {
+    if (document.getElementById('boot').classList.contains('gone')) {
+      window.__rtFail((e && e.message ? e.message : 'script error') + (e && e.filename ? '  ' + e.filename + ':' + e.lineno : ''));
+    }
     window.__bootFail((e && e.message ? e.message : 'script error') + (e && e.filename ? '\n' + e.filename + ':' + e.lineno : ''));
   });
   window.addEventListener('unhandledrejection', function (e) {

@@ -69,7 +69,7 @@ function parseWidths(b) {
   for (let i = 0; i < n; i++) {
     const sug = dv.getUint16(o + 12, true) * DL;
     const conf = dv.getUint8(o + 16);
-    out[i] = sug > 0 ? sug : 0;
+    out[i] = (conf > 0 && sug > 0) ? sug : 0;
     o += 18;
   }
   return out;

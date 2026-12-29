@@ -165,6 +165,7 @@ async function init() {
       holder.rotation.y = ry;
       scene.add(holder);
       app.vehicles.push(holder);
+      if (app.cam) app.cam.dirty = true;
     }, undefined, (e) => console.error('VEHICLE FAIL', name, e.message));
   } };
   setTimeout(loadVehicles, 2000);
@@ -308,13 +309,16 @@ async function init() {
     camera.rotateY(cam.yaw);
     camera.rotateX(cam.pitch);
     // مش بنرسم غير لما الكاميرا تتحرك — صفحة ساكنة مش بتاكل المعالج
-    if (cam.dirty) {
+    if (cam.dirty || t < warmUntil) {
       cam.dirty = false;
       kit.update(dt, camera);
       renderer.render(scene, camera);
     }
   }
   cam.dirty = true;
+  // أول ٦ ثواني بنرسم كل فريم: الخرائط الكبيرة بتوصل متأخرة ولو وقفنا بدري تفضل سودة
+  let warmUntil = performance.now() + 6000;
+  THREE.DefaultLoadingManager.onLoad = () => { cam.dirty = true; };
   let last = performance.now();
   (function loop(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t;

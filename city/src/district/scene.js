@@ -61,8 +61,10 @@ export function createDistrict({ width = 1280, height = 720 } = {}) {
   scene.background = new THREE.Color(0xb9cdd8);
   scene.fog = new THREE.Fog(0xc3d3da, 120, 620);
   const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 3000);
-  camera.position.set(-2.4, 1.7, 3.3);
+  // نبدأ من فوق ومن برّه الحي عشان أول فريم يبان حيّ كامل، مش جوّه بيت
+  camera.position.set(-8, 42, -96);
   camera.rotation.order = 'YXZ';
+  camera.lookAt(0, 6, 6);
 
   const hemi = new THREE.HemisphereLight(0xd6e4ec, 0xb59b74, 1.5);
   scene.add(hemi);
@@ -114,7 +116,7 @@ export function createDistrict({ width = 1280, height = 720 } = {}) {
     scene.add(house);
   }
 
-  let renderer = null, host = null, raf = 0, last = 0, yaw = 0, pitch = 0;
+  let renderer = null, host = null, raf = 0, last = 0, yaw = camera.rotation.y, pitch = camera.rotation.x;
   const keys = {};
   let drag = null;
   function look(dx, dy) {
@@ -124,11 +126,11 @@ export function createDistrict({ width = 1280, height = 720 } = {}) {
   function step(dt) {
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     const r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-    const sp = keys.ShiftLeft ? 14 : 4.2;
+    const sp = keys.ShiftLeft ? 34 : 9;
     const s = Math.sin(yaw), c = Math.cos(yaw);
     camera.position.x += (-s * f + c * r) * sp * dt;
     camera.position.z += (-c * f - s * r) * sp * dt;
-    camera.position.y = 1.7;
+    camera.position.y += ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * sp * dt;
     camera.rotation.set(pitch, yaw, 0);
   }
   function tick(t) {

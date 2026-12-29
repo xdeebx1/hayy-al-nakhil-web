@@ -73,15 +73,15 @@ function mulberry32(a) {
   };
 }
 
-function buildCrown(mats, rnd, { fronds = 16, dead = 4, segs = 22, scale = 1 } = {}) {
+function buildCrown(mats, rnd, { fronds = 16, dead = 4, segs = 22, scale = 1, len = 3.2, wid = 1.35, spread = 1.0 } = {}) {
   const crown = new THREE.Group();
   const base = rnd() * Math.PI * 2;
   for (let i = 0; i < fronds; i++) {
     const az = base + (i / fronds) * Math.PI * 2 + (rnd() - 0.5) * 0.28;
     const tier = i % 3;                       // three rings: upper, middle, lower
-    const pitch = tier === 0 ? 0.52 + rnd() * 0.16 : tier === 1 ? 0.24 + rnd() * 0.14 : -0.06 + rnd() * 0.12;
-    const L = (3.2 + rnd() * 1.0) * scale;
-    const W = (1.35 + rnd() * 0.35) * scale;
+    const pitch = (tier === 0 ? 0.52 + rnd() * 0.16 : tier === 1 ? 0.24 + rnd() * 0.14 : -0.06 + rnd() * 0.12) * spread;
+    const L = (len + rnd() * 0.9) * scale;
+    const W = (wid + rnd() * 0.32) * scale;
     const geo = frondGeometry(L, W, segs, 0.0);
     // roll the card around its own long axis so neighbouring fronds are not coplanar
     geo.rotateX((rnd() - 0.5) * 1.1);
@@ -121,8 +121,13 @@ export function createPalm(opts = {}) {
     textures,                 // { frond, trunk } from loadPalmTextures
     seed = 1,
     height = 6.4,
-    lean = 0.035,
+    lean,
+    variant = 0,             // 0 = dense, upright crown; 1 = fewer, longer fronds, leaning
   } = opts;
+  const V = variant === 1
+    ? { fronds: 15, dead: 5, len: 4.2, wid: 1.18, spread: 1.05, trunkTop: 0.175, trunkBase: 0.30, leanDef: 0.10, far: 5 }
+    : { fronds: 18, dead: 4, len: 3.2, wid: 1.35, spread: 1.00, trunkTop: 0.19, trunkBase: 0.33, leanDef: 0.035, far: 7 };
+  const leanAmt = lean === undefined ? V.leanDef : lean;
   const rnd = mulberry32(seed);
   const root = new THREE.Group();
   root.name = 'date-palm';
@@ -146,7 +151,7 @@ export function createPalm(opts = {}) {
   const far = new THREE.Group();
   root.add(near, far);
 
-  const trunkGeo = new THREE.CylinderGeometry(0.19, 0.33, height, 10, 1);
+  const trunkGeo = new THREE.CylinderGeometry(V.trunkTop, V.trunkBase, height, 10, 1);
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = height / 2;
   trunk.castShadow = true; trunk.receiveShadow = true;
@@ -158,21 +163,21 @@ export function createPalm(opts = {}) {
   boot.castShadow = true;
   near.add(boot);
 
-  const crownNear = buildCrown({ green, dry, boot: bootMat }, rnd, { fronds: 18, dead: 4, segs: 22 });
+  const crownNear = buildCrown({ green, dry, boot: bootMat }, rnd, { fronds: V.fronds, dead: V.dead, segs: 22, len: V.len, wid: V.wid, spread: V.spread });
   crownNear.position.y = height + 0.05;
   near.add(crownNear);
 
   // far LOD: same silhouette, fewer cards
-  const trunkFar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.29, height, 7, 1), trunkMat);
+  const trunkFar = new THREE.Mesh(new THREE.CylinderGeometry(V.trunkTop * 0.95, V.trunkBase * 0.88, height, 7, 1), trunkMat);
   trunkFar.position.y = height / 2;
   far.add(trunkFar);
-  const crownFar = buildCrown({ green, dry, boot: bootMat }, rnd, { fronds: 7, dead: 2, segs: 5 });
+  const crownFar = buildCrown({ green, dry, boot: bootMat }, rnd, { fronds: V.far, dead: 2, segs: 5, len: V.len, wid: V.wid, spread: V.spread });
   crownFar.position.y = height + 0.05;
   far.add(crownFar);
   far.visible = false;
 
-  root.rotation.z = (rnd() - 0.5) * 2 * lean;
-  root.rotation.x = (rnd() - 0.5) * lean;
+  root.rotation.z = (rnd() - 0.5) * 2 * leanAmt;
+  root.rotation.x = (rnd() - 0.5) * leanAmt;
 
   root.userData.setLOD = (dist) => {
     const nearOn = dist < 42;
@@ -194,13 +199,16 @@ export function createPalm(opts = {}) {
 
 // Place palms along a pavement with the kit's own API.
 export function createPalmRow(kit, opts = {}) {
-  const { side = 1, z0 = -100, z1 = 100, spacing = 11, inset = 1.45, seed = 4, textures } = opts;
+  const { side = 1, z0 = -100, z1 = 100, spacing = 11, inset = 1.45, seed = 4, textures, variants = [0, 1] } = opts;
   const rnd = mulberry32(seed);
   const group = new THREE.Group();
   group.name = 'palm-row';
+  let n = 0;
   for (let z = z0 + spacing * 0.5; z < z1; z += spacing) {
     const p = kit.onWalk(side, z, inset);
-    const palm = createPalm({ textures, seed: (rnd() * 1e6) | 0, height: 5.6 + rnd() * 2.2 });
+    const variant = variants[n++ % variants.length];
+    const h = variant === 1 ? 7.4 + rnd() * 1.6 : 5.6 + rnd() * 2.2;
+    const palm = createPalm({ textures, seed: (rnd() * 1e6) | 0, height: h, variant });
     palm.position.copy(p);
     group.add(palm);
   }

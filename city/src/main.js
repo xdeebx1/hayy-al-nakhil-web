@@ -11,6 +11,10 @@ const app = {};
 window.__app = app;
 
 async function init() {
+  if (window.__bootSet) window.__bootSet(0.02, 'بيتحمّل الشارع…');
+  THREE.DefaultLoadingManager.onProgress = (url, done, total) => {
+    if (window.__bootSet) window.__bootSet(Math.min(0.98, 0.05 + 0.93 * (done / Math.max(1, total))));
+  };
   await document.fonts.ready;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
@@ -226,6 +230,8 @@ async function init() {
   app.views = Object.keys(views);
   app.kit = kit;
   app.ready = true;
+  if (window.__bootSet) window.__bootSet(1, 'جاهز');
+  setTimeout(() => { if (window.__bootDone) window.__bootDone(); }, 250);
   app.render('street', TIME_PRESETS.noon);
   window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);

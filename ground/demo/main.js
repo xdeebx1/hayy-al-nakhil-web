@@ -60,21 +60,26 @@ if (q.get('palms') === '1') {
 }
 
 // ---------------------------------------------------------- views
+// All camera positions are derived from kit.lines, so they follow the street width and the building
+// line instead of sitting inside a wall when the lead's numbers change.
+const L = kit.lines;
+const FACE = L.walkOuterX;                    // building face, 7.00 m with the lead's kit
+const INNER = L.walkInnerX;                   // pavement starts here, behind the kerb
 const VIEWS = {
   street: { pos: [2.2, 1.62, 62], target: [-0.4, 1.1, -20], fov: 52 },
   kerb:   { pos: [2.6, 1.05, 26], target: [6.2, 0.25, 12], fov: 46 },
   wide:   { pos: [34, 15, 78], target: [0, 0, 0], fov: 46 },
   top:    { pos: [0.5, 44, 46], target: [0, 0, -6], fov: 42 },
-  close:  { pos: [4.4, 1.58, 15.5], target: [7.4, 0.02, 11.0], fov: 55 },
-  close2: { pos: [8.9, 1.60, 9.0], target: [6.1, 0.06, 14.2], fov: 55 },
-  pit:    { pos: [8.2, 1.55, 4.0], target: [8.64, 0.15, -9.0], fov: 50 },
-  shop:   { pos: [6.6, 1.62, 22.0], target: [11.4, 1.5, 6.0], fov: 55 },
-  shop2:  { pos: [9.4, 1.62, 26.0], target: [11.3, 2.2, 10.0], fov: 50 },
-  walk:   { pos: [7.55, 1.62, 34.0], target: [8.7, 1.42, -12.0], fov: 55 },
-  props:  { pos: [8.45, 1.45, -6.6], target: [9.45, 0.5, -9.9], fov: 62 },
-  seam:   { pos: [5.6, 1.35, 12.6], target: [7.0, 0.55, 9.2], fov: 55 },
-  palms:  { pos: [3.1, 1.62, 30.0], target: [7.6, 4.4, -14.0], fov: 58 },
-  palm2:  { pos: [5.0, 1.55, 6.0], target: [8.3, 6.2, -16.0], fov: 62 },
+  close:  { pos: [FACE - 2.6, 1.58, 15.5], target: [FACE - 0.2, 0.02, 11.0], fov: 55 },
+  close2: { pos: [FACE - 1.1, 1.60, 9.0], target: [FACE - 2.4, 0.06, 14.2], fov: 55 },
+  pit:    { pos: [FACE - 1.3, 1.55, 4.0], target: [FACE - 0.9, 0.15, -9.0], fov: 50 },
+  shop:   { pos: [FACE - 2.9, 1.62, 22.0], target: [FACE - 0.4, 1.55, 6.0], fov: 55 },
+  shop2:  { pos: [FACE - 1.0, 1.62, 26.0], target: [FACE - 0.3, 2.2, 10.0], fov: 50 },
+  walk:   { pos: [FACE - 1.45, 1.62, 34.0], target: [FACE - 0.55, 1.42, -12.0], fov: 55 },
+  props:  { pos: [FACE - 1.35, 1.45, -6.6], target: [FACE - 0.55, 0.5, -9.9], fov: 62 },
+  seam:   { pos: [INNER + 0.7, 1.35, 12.6], target: [FACE, 0.55, 9.2], fov: 55 },
+  palms:  { pos: [2.8, 1.62, 30.0], target: [FACE - 0.5, 4.4, -14.0], fov: 58 },
+  palm2:  { pos: [4.6, 1.55, 6.0], target: [FACE - 0.4, 6.2, -16.0], fov: 62 },
 };
 function setView(timeName, viewName) {
   const h = TIME_PRESETS[timeName] ?? Number(timeName) ?? 12;
@@ -86,6 +91,7 @@ function setView(timeName, viewName) {
   document.getElementById('t').textContent = String(timeName);
   return h;
 }
+window.__strips = shops;
 window.__setView = setView;
 window.__probeCafe = (side, z, inset, v) => { const g = props.cafeSet(side, z, inset, v); props.group.add(g); return g.position.toArray(); };
 

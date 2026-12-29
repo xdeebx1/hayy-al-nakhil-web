@@ -227,3 +227,33 @@ They are now cut from the same asphalt tone with the same aggregate speckle: bod
 polygon offset so they neither z-fight nor cast a shadow onto the road. Measured in the render: patch
 mean luminance 79-90 against road 83-92, patch detail std 9-12 against road 7-12. They read as repairs
 at a glance, not as decals. 22 patches over 240 m.
+
+## Patch 9: second palm variant, and shop interiors that read at dusk
+
+### Palm variant B
+- `createPalm({ variant: 1 })`: same skeleton, different crown. 15 fronds instead of 18, longer
+  (4.2 m against 3.2 m) and wider spread, a taller trunk (7.4-9.0 m against 5.6-7.8) and a stronger
+  lean (0.10 against 0.035), with 5 dead fronds instead of 4. Far LOD drops to 5 green.
+- `createPalmRow` alternates `variants: [0, 1]` by default, so a row is never one tree repeated.
+  Pass `variants: [0]` or `[1]` for a single type.
+- `demo/palm.html?variant=1` shows variant B alone against the sky (the camera lifts and pulls back
+  automatically for the taller crown).
+
+### Shop interiors at dusk and night
+Three causes, all fixed in `src/shopfront.js`:
+1. The glass was an opaque box (`color 0x4a565a`, no transparency), so every glass frontage showed a
+   dark pane instead of its interior. Glass is now `transparent` with `depthWrite: false` and its
+   opacity is driven by lamp level: 0.92 in daylight (still a tinted pane with a sheen), 0.37 at night.
+2. The interior point light was `distance 5, decay 2`, which stopped at the kerb. It is now
+   `distance 13, decay 1.5`, so the pool reaches across the pavement.
+3. New: a soft warm light pool on the paving in front of every lit shop, 3.6 m deep, additive, one
+   shared material, no extra lights. Opacity `v * 0.45`.
+- Interior emissive came down to `0.16 + v * 1.05` because the see-through glass made the panels blow
+  out to white. The interiors now read as lit rooms with depth rather than as glowing rectangles.
+- Shuttered units stay dark on purpose. If the near unit in a shot happens to be a shutter, that
+  ground floor will be dark however the light is tuned.
+
+### Demo views
+All camera positions now derive from `kit.lines` (`FACE = walkOuterX`, `INNER = walkInnerX`), so
+`walk`, `shop`, `props`, `seam`, `close` and `pit` follow the street width instead of sitting inside a
+wall when `?road=&walk=&kerbinwalk=1` moves the building line to 7.00 m.

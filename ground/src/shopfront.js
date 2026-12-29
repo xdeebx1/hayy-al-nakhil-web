@@ -58,7 +58,12 @@ export function createShopfrontStrip(kit, opts = {}) {
 
   const plinthMat = new THREE.MeshStandardMaterial({ map: T.stone.map || T.stone, color: 0x7d776c, roughness: 0.97, metalness: 0 });
   const shutterMat = new THREE.MeshStandardMaterial({ map: T.shutter, color: 0xb9b6ae, roughness: 0.72, metalness: 0.35 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x4a565a, roughness: 0.05, metalness: 0.25, envMapIntensity: 3.0 });
+  // Shop glass is see-through: opaque glass turned every lit interior into a black rectangle at night.
+  // Opacity is driven from setLampLevel, so daytime still reads as a tinted pane with a sheen.
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x5c6a6e, roughness: 0.05, metalness: 0.25, envMapIntensity: 3.0,
+    transparent: true, opacity: 0.92, depthWrite: false,
+  });
   const grilleMat = new THREE.MeshStandardMaterial({ color: 0x3b3e3f, roughness: 0.55, metalness: 0.75 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x4a4c4c, roughness: 0.5, metalness: 0.7 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.95, metalness: 0 });
@@ -73,6 +78,25 @@ export function createShopfrontStrip(kit, opts = {}) {
   const signs = [];
   const interiors = [];
   const interiorLights = [];
+
+  // Light spill: a soft warm pool on the paving in front of every lit shop. Cheap (one shared
+  // material, additive, no extra lights) and it is what makes the ground floor read as open.
+  const spillTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g2 = c.getContext('2d');
+    const grd = g2.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grd.addColorStop(0, 'rgba(255,214,164,1)');
+    grd.addColorStop(0.45, 'rgba(255,198,140,0.45)');
+    grd.addColorStop(1, 'rgba(255,190,130,0)');
+    g2.fillStyle = grd; g2.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const spillMat = new THREE.MeshBasicMaterial({
+    map: spillTex, transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending, color: 0xffffff,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  });
   let unitIndex = 0;
 
   let z = z0;
@@ -197,8 +221,13 @@ export function createShopfrontStrip(kit, opts = {}) {
       back.position.set(faceX + dir * 0.022, y0 + h / 2, zc);
       unit.add(back);
       interiors.push(mat);
+      // pool on the paving, 3.2 m out from the wall
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(wdt * 1.15, 3.6), spillMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(faceX + dir * 1.7, L.walkTop + 0.006, zc);   // dir points at the street
+      group.add(pool);
       if (Math.abs(cz) < 45 && interiorLights.length < 8) {
-        const pl = new THREE.PointLight(0xffcf9a, 1.6, 5.0, 2);
+        const pl = new THREE.PointLight(0xffcf9a, 2.4, 13.0, 1.5);
         pl.position.set(faceX + dir * 0.42, y0 + h * 0.55, zc);
         group.add(pl);
         interiorLights.push(pl);
@@ -280,8 +309,10 @@ export function createShopfrontStrip(kit, opts = {}) {
 
   group.userData.setLampLevel = (v) => {
     for (const m of signs) m.emissiveIntensity = 0.12 + v * 1.5;
-    for (const m of interiors) m.emissiveIntensity = 0.22 + v * 1.7;
-    for (const l of interiorLights) l.intensity = 0.7 + v * 4.5;
+    for (const m of interiors) m.emissiveIntensity = 0.16 + v * 1.05;   // glass is see-through now, so less glow
+    for (const l of interiorLights) l.intensity = 0.9 + v * 5.0;
+    glassMat.opacity = 0.92 - v * 0.55;
+    spillMat.opacity = v * 0.45;
   };
   return group;
 }

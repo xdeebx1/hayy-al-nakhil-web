@@ -34,9 +34,11 @@ scene.add(new THREE.HemisphereLight(0xbcd0e6, 0x6b6154, 0.9));
 
 const tex = loadPalmTextures('../textures/');
 const palms = [];
+const qp = new URLSearchParams(location.search);
 const spots = [[0, 0, 6.6], [7.5, 0, 5.9], [-7.0, 0, 7.4]];
 spots.forEach(([x, z, h], i) => {
-  const p = createPalm({ textures: tex, seed: 11 + i * 7, height: h });
+  const variant = Number(qp.get('variant') ?? 0);
+  const p = createPalm({ textures: tex, seed: 11 + i * 7, height: variant === 1 ? h + 1.1 : h, variant });
   p.position.set(x, 0, z);
   scene.add(p); palms.push(p);
 });
@@ -49,9 +51,10 @@ const VIEWS = {
 };
 function setView(name) {
   const v = VIEWS[name] || VIEWS.front;
+  const lift = Number(qp.get('variant') ?? 0) === 1 ? 1.3 : 0;
   camera.fov = v.fov; camera.updateProjectionMatrix();
-  camera.position.set(...v.pos);
-  camera.lookAt(new THREE.Vector3(...v.target));
+  camera.position.set(v.pos[0], v.pos[1] + lift, v.pos[2] * (lift ? 1.14 : 1));
+  camera.lookAt(new THREE.Vector3(v.target[0], v.target[1] + lift, v.target[2]));
 }
 window.__setView = setView;
 setView('front');

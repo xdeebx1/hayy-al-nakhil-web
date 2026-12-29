@@ -1,0 +1,48 @@
+{
+ "units": "metres",
+ "up": "+y",
+ "ground_y": 0.0,
+ "origin": {
+  "district_local": [
+   -2.4,
+   3.3
+  ],
+  "wgs84": [
+   30.548013,
+   31.783609
+  ],
+  "what": "the pin he sent, confirmed by him as his house"
+ },
+ "axes": {
+  "x": "district +x",
+  "z": "district +z",
+  "bearing_note": "not surveyed. +z runs close to true north: the long street it follows, شارع المعهد الديني, is north-south in OSM, and the measured angle between district +z and that street is about 7 degrees. Treat as approximate."
+ },
+ "frame": {
+  "u": [
+   0.9913,
+   -0.1311
+  ],
+  "n": [
+   0.1311,
+   0.9913
+  ]
+ },
+ "rectangle": [
+  -147.18,
+  147.42,
+  -126.75,
+  216.28
+ ],
+ "rectangle_size_m": [
+  294.6,
+  343.0
+ ],
+ "place": {
+  "street": "شارع المعهد الديني (Al Maahad Al Dini Street)",
+  "district": "الصالحية الجديدة (Al Salhiya Al Gedida)",
+  "city": "الشرقية (Sharqia)",
+  "country": "Egypt",
+  "postcode": "41625"
+ }
+}

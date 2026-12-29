@@ -94,8 +94,6 @@ export function createSky(renderer, textures, radius = 4000) {
   envScene.add(envSky);
 
   function updateEnvironment() {
-    // على كرت شاشة برمجي (SwiftShader) توليد PMREM من مشهد السماء بيعلّق الصفحة دقائق
-    if (typeof window !== 'undefined' && window.__softGL) return null;
     const rt = pmrem.fromScene(envScene, 0.02, 1, 200);
     if (envRT) envRT.dispose();
     envRT = rt;

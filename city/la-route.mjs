@@ -236,7 +236,7 @@ async function main() {
     const SPAWN_W = 14.7;          // عرض الشارع المقيس عند نقطة الوقوف
     const kit = createGroundKit({
       scene, renderer, basePath: '../ground/textures',
-      length: 160, roadWidth: SPAWN_W, walkWidth: 2.4, sidewalk: 'concrete',
+      length: 240, roadWidth: SPAWN_W, walkWidth: 4.2, sidewalk: 'concrete',
     });
     if (SOFTWARE_GL && kit.sun && kit.sun.shadow) kit.sun.shadow.mapSize.set(1024, 1024);
     kit.setTimeOfDay(12.4);
@@ -244,6 +244,42 @@ async function main() {
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
     kit.group.position.set(SPAWN[0], HF.at(SPAWN[0], SPAWN[1]), SPAWN[1]);
     kit.group.rotation.y = dir;
+
+    // ---------------------------------------------------------- الشارع المجهّز على الشبكة
+    // العدة تبني مقطعاً مستقيماً واحداً؛ نستنسخ سطحه (طريق، بردورة، رصيف) على كل ضلع قريب
+    // من نقطة الوقوف، ونستبدل به شرائطنا بدل أن نلصقها عند حدّ ظاهر.
+    const SURFACE_RE = /^(road|road-decals|kerb|pavement|pavers|gutter|margin|slab)/;
+    const surfaceParts = kit.group.children.filter((o) => SURFACE_RE.test(o.name || ''));
+    const KIT_LEN = 240;
+    const KIT_R = 150;                 // نصف قطر الشبكة المجهّزة حول نقطة الوقوف
+    const spawnEdge = new THREE.Group();
+    const cloneCount = { edges: 0, parts: 0 };
+    for (let ei = 0; ei < edges.length; ei++) {
+      const e = edges[ei];
+      for (let i = 0; i < e.idx.length - 1; i++) {
+        const a = e.idx[i] * 2, b = e.idx[i + 1] * 2;
+        const ax = nodes[a], az = nodes[a + 1], bx = nodes[b], bz = nodes[b + 1];
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        const d = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
+        if (d > KIT_R) continue;
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 3) continue;
+        const g = new THREE.Group();
+        for (const part of surfaceParts) {
+          const c = part.clone(true);
+          c.name = part.name;
+          g.add(c);
+          cloneCount.parts++;
+        }
+        g.scale.z = Math.min(1.2, Math.max(0.5, len / KIT_LEN));
+        g.position.set(mx, HF.at(mx, mz), mz);
+        g.rotation.y = Math.atan2(bx - ax, bz - az);
+        scene.add(g);
+        cloneCount.edges++;
+      }
+    }
+    window.__kitEdges = cloneCount.edges;
+    window.__kitParts = cloneCount.parts;
 
     // مستوى الأرض الوسيط من الارتفاعات نفسها — الأرض مش مسطحة، والمستوى ده أول تمرير
     const elevs = buildings.map((b) => b.elev).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
@@ -352,7 +388,7 @@ async function main() {
 
         const mx = (ax + bx) / 2, mz = (az + bz) / 2;
         const dSpawn = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
-        if (dSpawn < 62) continue;          // الشارع المجهّز من العدة يغطي هذا النطاق
+        if (dSpawn < KIT_R) continue;       // العدة تغطي هذا النطاق — نستبدل لا نلصق
         if (dSpawn > DETAIL_R) continue;
         detailedEdges++;
 

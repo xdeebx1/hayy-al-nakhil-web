@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>الحي — حيّ النخيل</title>
+<style>
+html,body{margin:0;height:100%;background:#0d0f10;overflow:hidden;color:#e8e2d4;font-family:system-ui,'Segoe UI',Tahoma,sans-serif}
+#world-root{position:fixed;left:0;top:0;right:0;bottom:0}
+#world-root canvas{display:block}
+#world-hud{position:fixed;left:10px;bottom:10px;z-index:20;padding:7px 10px;border-radius:8px;background:rgba(20,17,13,.72);font-size:12px}
+#world-back{position:fixed;top:10px;left:10px;z-index:20;padding:8px 12px;border-radius:8px;background:rgba(20,17,13,.7);color:#e8e2d4;text-decoration:none;font-size:13px}
+</style>
+</head>
+<body>
+<div id="world-root"></div>
+<a id="world-back" href="/">→ الشارع</a>
+<div id="world-hud"></div>
+<script src="./world.js"></script>
+</body>
+</html>

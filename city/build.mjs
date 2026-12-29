@@ -19,6 +19,11 @@ await esbuild.build({entryPoints:['cairo-route.mjs'],bundle:true,minify:false,fo
   alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},define:{'__COMMIT__':JSON.stringify(COMMIT)},logLevel:'silent'});
 cpSync('cairo.html','dist/cairo/index.html');
 cpSync('public/geo','dist/cairo/geo',{recursive:true});
+await esbuild.build({entryPoints:['world-route.mjs'],bundle:true,minify:false,format:'iife',target:['es2020'],outfile:'dist/world/world.js',
+  alias:{'three':'./node_modules/three','three/addons':'./node_modules/three/examples/jsm'},define:{'__COMMIT__':JSON.stringify(COMMIT)},logLevel:'silent'});
+cpSync('world.html','dist/world/index.html');
+cpSync('public/geo','dist/world/geo',{recursive:true});
+cpSync('assets','dist/world/assets',{recursive:true});
 cpSync('assets','dist/assets',{recursive:true});
 cpSync('../ground/src','dist/ground/src',{recursive:true});
 cpSync('../ground/textures','dist/ground/textures',{recursive:true});

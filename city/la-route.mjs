@@ -105,6 +105,30 @@ async function main() {
     const buildings = parseBuildings(bb);
     const nodes = parseNodes(nb);
     const edges = parseEdges(eb);
+    // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
+    const q = new URLSearchParams(location.search);
+    const SPAWN = [1884.8, 3356.8];
+    let localElev = GROUND, be = 1e9;
+    for (const b of buildings) {
+      const cx = (b.pts[0][0] + b.pts[1][0]) / 2, cz = (b.pts[0][1] + b.pts[1][1]) / 2;
+      const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);
+      if (d < be) { be = d; localElev = b.elev; }
+    }
+    // نتجه على طول أقرب شارع
+    let bd = 1e9, dir = 0;
+    for (const e of edges) {
+      for (let i = 0; i < e.idx.length - 1; i++) {
+        const ax = nodes[e.idx[i] * 2], az = nodes[e.idx[i] * 2 + 1];
+        const bx = nodes[e.idx[i + 1] * 2], bz = nodes[e.idx[i + 1] * 2 + 1];
+        const d = Math.hypot(ax - SPAWN[0], az - SPAWN[1]);
+        if (d < bd) { bd = d; dir = Math.atan2(bx - ax, bz - az); }
+      }
+    }
+    camera.position.set(SPAWN[0], localElev + 1.7, SPAWN[1]);
+    camera.rotation.set(0.0, dir, 0);
+    ground.position.y = localElev - 0.4;
+    ROADY = localElev + 0.06;
+
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(1);
@@ -176,30 +200,6 @@ async function main() {
     rg.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
     rg.computeVertexNormals();
     scene.add(new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x8a8781, roughness: 1 })));
-
-    // نقطة وقوف مُثبتة بالأرقام (tools/find-spawn.mjs): شارع سكني، خلو ١٤٫٤ م من أي بصمة
-    const q = new URLSearchParams(location.search);
-    const SPAWN = [1884.8, 3356.8];
-    let localElev = GROUND, be = 1e9;
-    for (const b of buildings) {
-      const cx = (b.pts[0][0] + b.pts[1][0]) / 2, cz = (b.pts[0][1] + b.pts[1][1]) / 2;
-      const d = (cx - SPAWN[0]) * (cx - SPAWN[0]) + (cz - SPAWN[1]) * (cz - SPAWN[1]);
-      if (d < be) { be = d; localElev = b.elev; }
-    }
-    // نتجه على طول أقرب شارع
-    let bd = 1e9, dir = 0;
-    for (const e of edges) {
-      for (let i = 0; i < e.idx.length - 1; i++) {
-        const ax = nodes[e.idx[i] * 2], az = nodes[e.idx[i] * 2 + 1];
-        const bx = nodes[e.idx[i + 1] * 2], bz = nodes[e.idx[i + 1] * 2 + 1];
-        const d = Math.hypot(ax - SPAWN[0], az - SPAWN[1]);
-        if (d < bd) { bd = d; dir = Math.atan2(bx - ax, bz - az); }
-      }
-    }
-    camera.position.set(SPAWN[0], localElev + 1.7, SPAWN[1]);
-    camera.rotation.set(0.0, dir, 0);
-    ground.position.y = localElev - 0.4;
-    ROADY = localElev + 0.06;
 
     if (q.get('top') === '1') {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9;

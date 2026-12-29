@@ -1,0 +1,209 @@
+// حيّ النخيل — مشهد هوية الشارع: مباني على أرض الكيت وتحت ضوء الكيت
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createGroundKit, TIME_PRESETS } from '../../ground/src/kit.js';
+import { PALETTE, makeMaterials, mashrabiyaTexture, shutterTexture, signTexture } from './materials.js';
+import { buildHouse, box, mulberry } from './buildings.js';
+import { makeBillboardPalm, makeLampPost, makeCrates, makeBench, makeChair, makeCables, frondTexture, trunkTexture } from './props.js';
+import { createCarMesh } from './car.js';
+
+const app = {};
+window.__app = app;
+
+async function init() {
+  await document.fonts.ready;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(1);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 3000);
+
+  // ---- الكيت: هو اللي يضبط tone mapping وظلال الضباب، فلازم يتعمل قبل أي حاجة ----
+  const kit = createGroundKit({ scene, renderer, length: 150, roadWidth: 7.2, walkWidth: 3.4, basePath: './ground/textures' });
+  const ROAD_HALF = kit.lines.halfW;      // 3.6
+  const WALK_W = kit.lines.walkWidth;     // 3.4
+  const WALK_H = kit.lines.walkTop;       // 0.18
+
+  const loader = new THREE.TextureLoader();
+  const mats = makeMaterials(loader);
+  mats.mashrabiya = mashrabiyaTexture();
+  mats.shutterMap = shutterTexture('#4b3627');
+  mats.frondTex = frondTexture();
+  mats.trunkTex = trunkTexture();
+  mats.crate = new THREE.MeshStandardMaterial({ color: 0x9a7749, roughness: 0.88 });
+  mats.canvas = new THREE.MeshStandardMaterial({ color: 0xb84a35, roughness: 0.9, side: THREE.DoubleSide });
+
+  // كل مباني المشهد في مجموعة واحدة، مدوّرة ٩٠ درجة عشان الشارع يمشي على محور الكيت
+  const world = new THREE.Group();
+  world.rotation.y = Math.PI / 2;
+  scene.add(world);
+
+  const walls = [mats.wallLime, mats.wallChalk, mats.wallCream, mats.wallSand, mats.wallBlue, mats.wallOchre];
+
+  // ---- الصف الشمالي ----
+  const north = [
+    { w: 10.5, d: 12, floors: 3, wallMat: mats.wallLime, ground: 'arcade', seed: 3 },
+    { w: 8.5, d: 11, floors: 4, wallMat: mats.wallCream, ground: 'shop', seed: 7, sign: signTexture('مخبز النخيل', 'خبز بلدي · كل يوم', '#8a3b2c', '#f7ecd6') },
+    { w: 9.5, d: 12, floors: 3, wallMat: mats.wallSand, ground: 'house', seed: 11 },
+    { w: 7.5, d: 10, floors: 4, wallMat: mats.wallChalk, ground: 'shop', seed: 13, sign: signTexture('قهوة البلد', 'شاي · قهوة تركي', '#2e6e68', '#f4ecdb') },
+    { w: 11, d: 13, floors: 3, wallMat: mats.wallBlue, ground: 'arcade', seed: 17 },
+    { w: 9, d: 11, floors: 3, wallMat: mats.wallLime, ground: 'house', seed: 19 },
+  ];
+  let x = -30;
+  for (const b of north) {
+    const g = buildHouse(mats, b);
+    g.position.set(x + b.w / 2, WALK_H, -(ROAD_HALF + WALK_W) - b.d / 2);
+    world.add(g);
+    x += b.w + 0.6;
+  }
+  const south = [
+    { w: 9, d: 11, floors: 3, wallMat: mats.wallChalk, ground: 'house', seed: 23 },
+    { w: 8, d: 10, floors: 2, wallMat: mats.wallSand, ground: 'shop', seed: 29, sign: signTexture('عطارة سيدي', 'أعشاب · توابل', '#3b4a2c', '#f1e8d2') },
+    { w: 10, d: 12, floors: 3, wallMat: mats.wallOchre, ground: 'arcade', seed: 31 },
+    { w: 9.5, d: 11, floors: 4, wallMat: mats.wallLime, ground: 'house', seed: 37 },
+  ];
+  x = -22;
+  for (const b of south) {
+    const g = buildHouse(mats, b);
+    g.position.set(x + b.w / 2, WALK_H, (ROAD_HALF + WALK_W) + b.d / 2);
+    g.rotation.y = Math.PI;
+    world.add(g);
+    x += b.w + 0.6;
+  }
+  // كتل خلفية
+  const rnd = mulberry(99);
+  for (let i = 0; i < 16; i++) {
+    const w = 7 + rnd() * 7, d = 8 + rnd() * 8, f = 2 + Math.floor(rnd() * 3);
+    const side = rnd() > 0.5 ? 1 : -1;
+    const g = buildHouse(mats, {
+      w, d, floors: f, seed: 40 + i,
+      wallMat: walls[Math.floor(rnd() * walls.length)],
+      ground: i % 3 === 0 ? 'arcade' : 'house',
+    });
+    g.position.set(-44 + i * 6.5 + rnd() * 3, WALK_H, side * (ROAD_HALF + WALK_W + 14 + rnd() * 26));
+    if (side > 0) g.rotation.y = Math.PI;
+    world.add(g);
+  }
+
+  // ---- كتلة مدينة في البعد ----
+  const far = mulberry(777);
+  const farMats = [mats.wallSand, mats.wallOchre, mats.wallCream, mats.wallChalk, mats.wallBlue];
+  for (let i = 0; i < 80; i++) {
+    const ang = (i / 80) * Math.PI * 2 + far() * 0.05;
+    const rad = 55 + far() * 100;
+    const w = 7 + far() * 12, d = 7 + far() * 12, hh = 7 + far() * 16;
+    const b = new THREE.Mesh(box(w, hh, d, 3), farMats[Math.floor(far() * farMats.length)]);
+    b.position.set(Math.cos(ang) * rad, hh / 2 - 0.4, Math.sin(ang) * rad * 0.6);
+    b.rotation.y = far() * Math.PI;
+    b.castShadow = true; b.receiveShadow = true;
+    world.add(b);
+  }
+
+  // ---- نخيل على الرصيف، بعيد عن حُفر الشجر اللي عملها الكيت ----
+  const palmTex = await Promise.all(['./assets/tex/palm_a.png', './assets/tex/palm_b.png', './assets/tex/palm_c.png'].map(
+    (u) => new Promise((res) => new THREE.TextureLoader().load(u, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t);
+    }))
+  ));
+  const palms = [];
+  const pitSet = new Set(kit.lines.treePitZs.map((z) => Math.round(z * 2) / 2));
+  let pi = 0;
+  for (const side of [-1, 1]) {
+    for (const z of kit.along(-34, 26, 7.5)) {
+      if (pitSet.has(Math.round(z * 2) / 2)) continue;
+      const p = makeBillboardPalm(palmTex[pi % 3], { h: 7.2 + (pi % 4) * 0.6, seed: pi + 1 });
+      // onWalk يشتغل في إحداثيات الكيت، وworld مدوّرة، فبنحط النخيل جوه world
+      const v = kit.onWalk(side, z, 1.1);
+      p.position.set(v.z, WALK_H, v.x * -1);
+      world.add(p);
+      palms.push(p);
+      pi++;
+    }
+  }
+
+  // ---- تفاصيل الشارع (شغلي، مش الكيت) ----
+  const cr = makeCrates(mats); cr.position.set(3.4, WALK_H, ROAD_HALF + 1.5); world.add(cr);
+  const bn = makeBench(mats); bn.position.set(-3.2, WALK_H, -(ROAD_HALF + 1.6)); world.add(bn);
+  const ch = makeChair(mats); ch.position.set(6.4, WALK_H, ROAD_HALF + 1.5); ch.rotation.y = -0.5; world.add(ch);
+
+  const car = createCarMesh(0x2f6f8f).group;
+  car.position.set(11.5, kit.lines.roadY, ROAD_HALF - 1.1);
+  car.rotation.y = Math.PI / 2;
+  car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  world.add(car);
+  const car2 = createCarMesh(0xb6302c).group;
+  car2.position.set(-16.5, kit.lines.roadY, -(ROAD_HALF - 1.1));
+  car2.rotation.y = -Math.PI / 2;
+  car2.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  world.add(car2);
+
+  // ---- ناس ----
+  try {
+    const gltf = await new GLTFLoader().loadAsync('./assets/people.glb');
+    const src = gltf.scene;
+    const cloth = [0x2e3b52, 0x6b6152, 0x8d8477, 0x3f5148];
+    let pci = 0;
+    src.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      const m = o.material;
+      if (m && m.map) { m.roughness = 0.85; m.metalness = 0; }
+      else o.material = new THREE.MeshStandardMaterial({ color: cloth[pci++ % cloth.length], roughness: 0.85 });
+    });
+    const bb = new THREE.Box3().setFromObject(src);
+    const size = bb.getSize(new THREE.Vector3());
+    const k = 1.72 / Math.max(0.001, size.y);
+    const spots = [
+      [-2.0, ROAD_HALF + 1.9, 0.6], [3.0, ROAD_HALF + 1.4, -1.9], [-6.5, -(ROAD_HALF + 1.6), 2.4],
+      [8.0, -(ROAD_HALF + 1.5), 0.4], [12.5, ROAD_HALF + 1.7, 2.9],
+    ];
+    spots.forEach(([px, pz, ry], i) => {
+      const inst = i === 0 ? src : src.clone(true);
+      const holder = new THREE.Group();
+      holder.add(inst);
+      inst.scale.setScalar(k);
+      const b2 = new THREE.Box3().setFromObject(inst);
+      inst.position.y = -b2.min.y;
+      holder.position.set(px, WALK_H, pz);
+      holder.rotation.y = ry;
+      world.add(holder);
+    });
+    app.people = true;
+  } catch (e) { console.error('PEOPLE FAIL', e.message); app.people = false; }
+
+  // ---- مشاهد ----
+  const views = {
+    street: { pos: [1.9, 1.66, 30], look: [-1.4, 3.0, -14], fov: 47 },
+    close:  { pos: [2.4, 1.70, 2], look: [-6.4, 3.4, -6.5], fov: 44 },
+    detail: { pos: [1.2, 1.62, -1.5], look: [-6.0, 4.6, -8.0], fov: 36 },
+    wide:   { pos: [22, 11, 34], look: [0, 2.0, -6], fov: 46 },
+  };
+  app.render = (name, time) => {
+    const v = views[name] || views.street;
+    if (time !== undefined) kit.setTimeOfDay(time);
+    camera.fov = v.fov; camera.updateProjectionMatrix();
+    camera.position.set(...v.pos);
+    camera.lookAt(new THREE.Vector3(...v.look));
+    for (const p of palms) {
+      const wp = new THREE.Vector3();
+      p.getWorldPosition(wp);
+      p.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z) - Math.PI / 2;
+    }
+    kit.update(1 / 60, camera);
+    renderer.render(scene, camera);
+  };
+  app.views = Object.keys(views);
+  app.kit = kit;
+  app.ready = true;
+  app.render('street', TIME_PRESETS.noon);
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+}
+
+init().catch((e) => { console.error('INIT FAIL', e.message, e.stack); });

@@ -1,0 +1,13 @@
+{
+  "name": "hayy-al-nakhil-street",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "حيّ النخيل — street test: buildings, shopfronts, pavement and sky",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "python3 -m http.server 8092 --directory dist"
+  },
+  "dependencies": { "three": "^0.188.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}

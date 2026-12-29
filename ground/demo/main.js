@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { createGroundKit, TIME_PRESETS } from '../src/kit.js';
+import { createShopfrontStrip } from '../src/shopfront.js';
+
+const params = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 3000);
+
+const kit = createGroundKit({ scene, renderer, length: 240, roadWidth: 12, walkWidth: 4 });
+
+// ---------------------------------------------------------- placeholder massing
+// Not part of the kit: plain grey volumes so the street has shade and scale.
+const massMat = new THREE.MeshStandardMaterial({ color: 0x9c9488, roughness: 0.92, metalness: 0 });
+const massMat2 = new THREE.MeshStandardMaterial({ color: 0x8b8377, roughness: 0.95, metalness: 0 });
+const mass = new THREE.Group(); mass.name = 'placeholder-mass';
+let seed = 3;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+for (const s of [-1, 1]) {
+  let z = -110;
+  while (z < 110) {
+    const d = 12 + rnd() * 8, w = 8 + rnd() * 10, h = 8 + rnd() * 13;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), rnd() > 0.5 ? massMat : massMat2);
+    b.position.set(s * (11 + w / 2 + rnd() * 3), h / 2, z + d / 2);
+    b.castShadow = true; b.receiveShadow = true;
+    mass.add(b);
+    z += d + 2.5 + rnd() * 4;
+  }
+}
+scene.add(mass);
+
+// shopfront trim on both sides, sitting on the sidewalk outer edge
+const shops = [];
+for (const side of [-1, 1]) {
+  const strip = createShopfrontStrip(kit, { side, z0: -104, z1: 104, faceInset: 0, plinthDepth: 1.7, seed: side > 0 ? 21 : 43 });
+  scene.add(strip);
+  shops.push(strip);
+}
+
+// ---------------------------------------------------------- views
+const VIEWS = {
+  street: { pos: [2.2, 1.62, 62], target: [-0.4, 1.1, -20], fov: 52 },
+  kerb:   { pos: [2.6, 1.05, 26], target: [6.2, 0.25, 12], fov: 46 },
+  wide:   { pos: [34, 15, 78], target: [0, 0, 0], fov: 46 },
+  top:    { pos: [0.5, 44, 46], target: [0, 0, -6], fov: 42 },
+  close:  { pos: [4.4, 1.58, 15.5], target: [7.4, 0.02, 11.0], fov: 55 },
+  close2: { pos: [8.9, 1.60, 9.0], target: [6.1, 0.06, 14.2], fov: 55 },
+  pit:    { pos: [8.2, 1.55, 4.0], target: [8.64, 0.15, -9.0], fov: 50 },
+  shop:   { pos: [6.6, 1.62, 22.0], target: [11.4, 1.5, 6.0], fov: 55 },
+  shop2:  { pos: [9.4, 1.62, 26.0], target: [11.3, 2.2, 10.0], fov: 50 },
+  walk:   { pos: [8.9, 1.62, 34.0], target: [9.5, 1.45, -10.0], fov: 55 },
+};
+function setView(timeName, viewName) {
+  const h = TIME_PRESETS[timeName] ?? Number(timeName) ?? 12;
+  kit.setTimeOfDay(h);
+  const v = VIEWS[viewName] || VIEWS.street;
+  camera.fov = v.fov; camera.updateProjectionMatrix();
+  camera.position.set(...v.pos);
+  camera.lookAt(new THREE.Vector3(...v.target));
+  document.getElementById('t').textContent = String(timeName);
+  return h;
+}
+window.__setView = setView;
+
+// free look / walk
+let drag = false, yaw = 0, pitch = 0;
+renderer.domElement.addEventListener('pointerdown', e => { drag = true; yaw = 0; pitch = 0; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerup', e => { drag = false; });
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag) return;
+  yaw -= e.movementX * 0.0025; pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.0025));
+  camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+});
+const keys = new Set();
+addEventListener('keydown', e => {
+  keys.add(e.code);
+  if (e.key === '1') setView('noon', 'street');
+  if (e.key === '2') setView('dusk', 'street');
+  if (e.key === '3') setView('night', 'street');
+});
+addEventListener('keyup', e => keys.delete(e.code));
+
+const clock = new THREE.Clock();
+let frames = 0;
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const speed = keys.has('ShiftLeft') ? 9 : 3.2;
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); right.y = 0; right.normalize();
+  if (keys.has('KeyW')) camera.position.addScaledVector(fwd, speed * dt);
+  if (keys.has('KeyS')) camera.position.addScaledVector(fwd, -speed * dt);
+  if (keys.has('KeyA')) camera.position.addScaledVector(right, -speed * dt);
+  if (keys.has('KeyD')) camera.position.addScaledVector(right, speed * dt);
+  for (const s of shops) s.userData.setLampLevel(kit.state.lamps);
+  kit.update(dt, camera);
+  renderer.render(scene, camera);
+  frames++;
+  if (frames === 2) window.__ready = true;
+  requestAnimationFrame(loop);
+}
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+});
+
+setView(params.get('t') || 'noon', params.get('cam') || 'street');
+loop();

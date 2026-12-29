@@ -1,0 +1,17 @@
+{
+  "name": "hayy-al-nakhil",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "حيّ النخيل — a playable reconstruction of the Nakhil district",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "python3 -m http.server 8093 --directory dist"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

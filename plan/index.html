@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>حيّ النخيل — المخطط العام</title>
+<style>
+@font-face{font-family:'Cairo';src:url('./cairo-arabic.woff2') format('woff2');font-weight:200 900;}
+*{box-sizing:border-box}
+html,body{margin:0;background:#10161c;font-family:Cairo,sans-serif;color:#f2ead9}
+#sheet{width:2000px;padding:44px 44px 34px;background:linear-gradient(180deg,#121a22,#0d1319)}
+header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #3a4a56;padding-bottom:18px;margin-bottom:22px}
+h1{font-size:52px;margin:0;font-weight:800;letter-spacing:-1px}
+h1 small{display:block;font-size:22px;font-weight:400;color:#a8b8c4;margin-top:6px;letter-spacing:0}
+.meta{font-size:19px;color:#93a5b2;text-align:left;line-height:1.7}
+.main{display:grid;grid-template-columns:1120px 1fr;gap:34px}
+#mapwrap{position:relative;background:#0a1a24 url('./plan-base.png') center/100% 100% no-repeat;border:1px solid #2b3b46;border-radius:6px;overflow:hidden;aspect-ratio:9720/10530}
+#mapwrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:.95}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lbl{font-family:Cairo,sans-serif;fill:#fff8ea;paint-order:stroke;stroke:#1a1208;stroke-width:16;stroke-linejoin:round}
+.dname{font-size:150px;font-weight:800}
+.dsub{font-size:80px;font-weight:400;fill:#f0e2c8;stroke-width:12}
+.small{font-size:74px}
+.strong{font-weight:800}
+aside h2{font-size:30px;margin:0 0 12px;color:#ffd9a0;font-weight:700}
+aside h3{font-size:23px;margin:26px 0 10px;color:#cfe0ea;font-weight:600}
+ul{list-style:none;padding:0;margin:0;font-size:18px;line-height:1.55}
+li{margin-bottom:9px;color:#d8e2ea}
+.sw{display:inline-block;width:18px;height:18px;border-radius:4px;margin-left:8px;vertical-align:-3px}
+table{width:100%;border-collapse:collapse;font-size:16.5px}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid #26343e}
+th{color:#9fb2be;font-weight:600;font-size:15px}
+.tn{font-weight:700;color:#ffe6bd;white-space:nowrap}
+.tw{color:#a9bcc8;font-size:15px}
+.legend{margin-top:18px;font-size:17px;line-height:1.9;color:#cbd8e1;border-top:1px solid #26343e;padding-top:14px}
+.key{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.k1{width:54px;height:0;border-top:7px solid #f4e3b8}
+.k2{width:54px;height:0;border-top:5px dashed #f4e3b8}
+.k3{width:54px;height:16px;background:#3f7a52;opacity:.45;border:2px dashed #3f7a52}
+footer{margin-top:20px;font-size:16px;color:#8b9aa6;border-top:1px solid #26343e;padding-top:14px;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="sheet">
+  <header>
+    <div>
+      <h1>حيّ النخيل — المخطط العام<small>مقترح على جزيرة حيّ النخيل الحقيقية (خريطة Godot، ٣٢٤×٣٥١ خلية × ٣٠ م)</small></h1>
+    </div>
+    <div class="meta">
+      الجزيرة ٩٬٧٢٠ × ١٠٬٥٣٠ م · منسوب البحر ٠٫٠٥ م<br>
+      اليابسة ٥٧٬١٣٩ خلية · أعلى نقطة ٤٧٫١٢ م<br>
+      الساحل ٤٣٫٨٧ كم · نقطة الأصل مركز الجزيرة
+    </div>
+  </header>
+  <div class="main">
+    <div id="mapwrap">
+      <div id="map"></div>
+    </div>
+    <aside>
+      <h2>الأحياء المقترحة</h2>
+      <ul id="districts"></ul>
+      <h3>مفتاح الرسم</h3>
+      <div class="legend">
+        <div class="key"><span class="k1"></span> شريان مروري — مقترح</div>
+        <div class="key"><span class="k2"></span> طريق فرعي — مقترح</div>
+        <div class="key"><span class="k3"></span> حدود حي — مقترح</div>
+        <div style="margin-top:8px">التضاريس والساحل والارتفاعات: <b>مقيسة</b> من خريطة Godot.</div>
+        <div>الأحياء والطرق: <b>مقترحة</b>، تنتظر موافقتك.</div>
+      </div>
+      <h3>أنواع المباني (تقديري)</h3>
+      <table>
+        <thead><tr><th>النوع</th><th>المسقط</th><th>الارتفاع</th><th>التوزيع</th></tr></thead>
+        <tbody id="types"></tbody>
+      </table>
+    </aside>
+  </div>
+  <footer>
+    الأخضر الفاتح: الهضبة الوسطى · البني الفاتح: الرمل والكثبان · الرمادي: الصخور العالية · الأزرق: البحر والبحيرات.
+    كل الأرقام مقيسة من ملف الارتفاع عدا مساقط المباني وارتفاعاتها فهي تقدير للمراجعة.
+  </footer>
+</div>
+<script type="module" src="./plan.js"></script>
+</body>
+</html>

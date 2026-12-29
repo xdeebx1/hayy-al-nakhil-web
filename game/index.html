@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>حي النخيل — عالم مفتوح</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- شاشة التحميل -->
+<div id="loader" class="screen">
+  <div class="panel">
+    <div class="brand">حيّ النخيل</div>
+    <div class="sub">عالم مفتوح صغير — نسخة أولى قابلة للعب</div>
+    <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+    <div class="load-row"><span id="load-status">جارٍ تحميل الأصول…</span><span id="load-pct">0%</span></div>
+  </div>
+</div>
+
+<!-- شاشة البداية -->
+<div id="start" class="screen hidden">
+  <div class="panel wide">
+    <div class="brand">حيّ النخيل</div>
+    <div class="sub">امشِ في الحي، اركب العربية، اسوق، وارجع اتمشّى. الشمس بتتحرك والدنيا بتليل.</div>
+
+    <div class="controls">
+      <div class="ctrl"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>الحركة</span></div>
+      <div class="ctrl"><kbd>Shift</kbd><span>الجري</span></div>
+      <div class="ctrl"><kbd>Space</kbd><span>النط</span></div>
+      <div class="ctrl"><kbd>الماوس</kbd><span>تدوير الكاميرا</span></div>
+      <div class="ctrl"><kbd>عجلة</kbd><span>زوم</span></div>
+      <div class="ctrl"><kbd>E</kbd><span>ركوب / نزول العربية</span></div>
+      <div class="ctrl"><kbd>T</kbd><span>تسريع الوقت</span></div>
+      <div class="ctrl"><kbd>Esc</kbd><span>إيقاف مؤقت</span></div>
+    </div>
+
+    <button id="start-btn" class="primary">ابدأ</button>
+    <div class="hint" id="start-hint">اضغط «ابدأ» وبعدين اضغط على الشاشة عشان تتحكم بالماوس</div>
+  </div>
+</div>
+
+<!-- واجهة اللعب -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="chip" id="clock">14:00</div>
+    <div class="chip" id="speed" hidden>0 كم/س</div>
+  </div>
+  <div class="hud-bottom">
+    <div class="chip small" id="hints">W A S D حركة · Shift جري · Space نط · E ركوب · T وقت</div>
+  </div>
+  <div id="prompt" class="prompt hidden">اضغط <kbd>E</kbd> لركوب العربية</div>
+</div>
+
+<!-- إيقاف مؤقت -->
+<div id="pause" class="screen hidden">
+  <div class="panel">
+    <div class="brand small">إيقاف مؤقت</div>
+    <div class="sub">اضغط على الشاشة عشان ترجع تتحكم بالماوس، أو «Esc» للتكملة.</div>
+    <button id="resume-btn" class="primary">كمّل</button>
+  </div>
+</div>
+
+<script src="./bundle.js"></script>
+</body>
+</html>

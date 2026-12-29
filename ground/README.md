@@ -1,0 +1,124 @@
+# Nakhil — ground, streets and lighting kit
+
+A self-contained Three.js module for **حي النخيل**: road surface, kerbs, sidewalks, street
+furniture, sun, sky and the day-night cycle. Buildings and characters are deliberately out of scope.
+
+```js
+import { createGroundKit, TIME_PRESETS } from './src/kit.js';
+
+const kit = createGroundKit({ scene, renderer, length: 240, roadWidth: 12, walkWidth: 4 });
+kit.setTimeOfDay(18.1);          // any hour 0–24, blended between keyed presets
+// each frame:
+kit.update(dt, camera);          // keeps the shadow frustum and sky dome on the camera
+```
+
+`createGroundKit({ scene, renderer, basePath?, length?, roadWidth?, walkWidth?, seed? })` returns
+`{ group, sky, sun, hemi, state, materials, setTimeOfDay, update, presets, dispose }`.
+`basePath` defaults to `../textures/` relative to `src/textures.js`; pass your own if you copy the
+textures elsewhere. The kit sets the renderer's tone mapping (ACESFilmic), shadow map type and
+`scene.fog` — call it before you add anything else if you care about those.
+
+## What is in it
+
+**Road.** One plane per street, asphalt albedo built from QTA 7's photographic asphalt multiplied by
+their `road_damaged_clean` detail at a second UV scale (so tiling does not read), with a matching
+normal map and a roughness map that carries crack/patch variation. On top: 30 tar patches, a
+1.5 m repaired trench across the street and a 34 m longitudinal trench, worn dashed centre line and
+faded edge lines, 7 manhole covers, and a wet gutter response — a darker, low-roughness strip along
+each kerb that catches the sky. Loose gravel chips along the gutter stand in for kerbside damage.
+
+**Kerb + sidewalk.** Extruded kerb profile with a chamfered nose (0.105 m flat top, chamfer to the
+face) rather than a square box; 0.5 m concrete gutter channel with low roughness so it reads wet;
+sidewalk base slab with ~7 000 instanced pavers in running bond, 0.42 m, jittered size/rotation and
+per-instance colour; recessed tree pits with a soil bed and a concrete frame, with the pavers skipped
+around them. Nothing floats: the slab has a 0.14 m body that meets the ground, pavers sit 0.18 m up,
+level with the kerb top.
+
+**Street furniture.** Lamp posts with a canted arm and an emissive head, a light pool decal and real
+point lights at night; timber utility poles with sagging three-wire catenaries; bins with rims;
+instanced bollards; gravel.
+
+**Light and sky.** A sky dome shader with a zenith/horizon gradient, a horizon haze band, a sun disk
+with forward glow, faint cloud layer and stars; `FogExp2` matched to the haze colour; a directional
+sun with a 2048 shadow map that follows the camera; hemisphere fill; a PMREM environment map
+regenerated from the sky itself at each time change, so asphalt and pavers pick up real sky
+reflection. Nine keyframes (0, 5.2, 7, 12, 16, 18, 19.3, 21, 24 h) are blended, each carrying sun
+elevation/azimuth, sun colour and power, sky colours, haze amount, fog colour and density, hemisphere
+colours, tone-mapping exposure and lamp level.
+
+## Demo
+
+```bash
+node tools/shot.mjs /workspace/nakhil/ground /demo/ renders/x '[{"wait":6000,"shot":"a"}]'
+# or any static server: cd /workspace/nakhil/ground && python3 -m http.server 8080  ->  /demo/
+```
+`?t=noon|dusk|night&cam=street|kerb|wide|top`. Keys 1/2/3 switch time, WASD walks, drag looks.
+`window.__setView(time, cam)` is exposed for scripted captures. The grey boxes are placeholder
+massing, not part of the kit.
+
+## Known gaps against QTA 7 (honest list)
+- Their street has a much denser prop pass: shopfronts, awnings, hanging cables, kerbside clutter and
+  crowds. Ours has poles, lamps, bins, bollards and wires only — the props are the biggest remaining
+  difference, and the brief put shopfronts out of scope.
+- Their asphalt benefits from baked-in light/AO from a full scene; ours is a flat-lit plane, so a
+  large area of road with no props reads flatter than theirs at grazing angles.
+- No puddle reflections (only a wet gutter strip). No tyre wear tracks. Manhole and patch edges are
+  hard alpha cut-outs rather than blended.
+- Night relies on lamp pools plus point lights; there is no light bleed onto the kerb/paver faces.
+
+## Prop attachment API (for shopfronts, awnings, cables, clutter)
+`kit.lines` gives the street's measured lines so props are placed against the kit rather than by hand:
+
+```js
+kit.lines = {
+  length, roadWidth, walkWidth, halfW,
+  roadY: 0.02, kerbTop: 0.17, walkTop: 0.18,
+  kerbFaceX, walkInnerX, walkOuterX,   // |x| of the kerb nose, the sidewalk start, the sidewalk outer edge
+  sides: [-1, 1], lampZs, poleZs, treePitZs,
+};
+kit.onWalk(side, z, inset = 0.6)   // Vector3 on the sidewalk, walking height
+kit.onRoad(side, z, inset = 0.6)   // Vector3 on the road surface
+kit.outward(side)                  // Vector3 normal pointing away from the road
+kit.along(z0, z1, step)            // array of z values
+```
+Example: a shopfront facing the street at `kit.onWalk(1, z, 2.6)`, rotated to `kit.outward(1)`; an
+awning at `kerbTop + 2.8`; bins and crates along `kerbFaceX`; skip `treePitZs`.
+
+## Later additions
+- Tyre-wear ribbons on both lanes (`textures/wear_128x1024.png`), roughness 0.58, opacity 0.5.
+- Nine puddle decals in the gutter and low spots (`textures/puddle_512.png`), roughness 0.02,
+  `envMapIntensity` 2.2 so they glint under the lamps at night.
+- Patch and manhole alpha edges are blurred (2 px) so they no longer cut hard.
+- Night light bleed: each lamp now also lays a 7.5 m pool on the sidewalk and carries a low warm
+  point light at kerb height, so pavers and kerb faces catch the lamp instead of staying black.
+
+## Shopfront trim (src/shopfront.js)
+```js
+import { createShopfrontStrip } from './src/shopfront.js';
+const strip = createShopfrontStrip(kit, { side: 1, z0: -104, z1: 104, faceInset: 0.9, plinthDepth: 1.7, seed: 21 });
+scene.add(strip);
+strip.userData.setLampLevel(kit.state.lamps);   // signboards glow with the lamps at night
+```
+Per unit, repeating along the sidewalk: a plinth `plinthDepth` deep that runs back **under** the
+building line (default 1.7 m) so the sidewalk/building seam is buried, a threshold step, a facade
+panel, a recessed door with a painted frame (teal / oxblood alternating), a shop window with sill and
+head, a canvas awning on two rods tilted 12° toward the street, a signboard band and a downpipe.
+Unit widths are `spacing` (default 4.6 m) ± 20 %, so it never looks tiled. `faceInset` is the gap
+between the sidewalk outer edge and the shopfront face; raise it for a deeper forecourt.
+Materials are local to the module (concrete facade, dark glass with env reflection, two canvas
+colours, painted frames); the signboard is a plain plate, so the build can put its own sign texture
+on it.
+
+## Shopfront variation (patch 4)
+Each unit now picks: facade material (painted plaster / raw concrete / stone / glazed tile, each
+tinted per unit), parapet height 3.65–4.55 m with a coping, door width 0.95–1.35 m and height
+2.05–2.30 m with or without a threshold step, window width capped at 2.6 m and height 1.15–2.15 m at
+a sill of 0.62–0.97 m, frontage type (glass 55 %, rolling shutter, steel grille, closed wall),
+awning type (sagging fabric 50 % / straight metal canopy / none), and signboard height and tint.
+Paints are muted (dusty terracotta, faded green, cream, mustard, off-white, dark grey); awning canvas
+carries a weave + fade texture. Grime sits on the plinth and under the signboard, not on the facade.
+
+**Coordinate for the building line:** with the default `roadWidth 12` and `walkWidth 4`, the sidewalk
+outer edge is at **|x| = 10.16 m** from the street centreline (`halfW + kerbWidth + walkWidth`). The
+plinth face is exactly there (`faceInset: 0`) and runs 1.7 m back, so lot surfacing should meet
+|x| = 10.16 m at y 0–0.18 and the buildings can sit anywhere from 10.16 m outward.

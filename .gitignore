@@ -1,0 +1,11 @@
+node_modules/
+dist/
+_unused/
+qta7/
+web/
+hayy-al-nakhil/
+shots/
+*.tar.gz
+*.bak
+_*.png
+STATE.md

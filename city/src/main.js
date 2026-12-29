@@ -255,8 +255,10 @@ async function init() {
           o.material = m;
         }
       });
-      // دمج أجزاء العربية حسب المادة: ~٣٠ نداء للعربية بقوا ٤–٨
-      mergeByMaterial(v);
+      // دمج أجزاء العربية: كل جزء بييجي بمادة نسخة لوحده، فبنجمّع بمواصفات المادة مش بهويتها
+      const vkey = (m) => [m.type, m.name || '', m.color ? m.color.getHexString() : '',
+        m.map ? m.map.uuid : '', Math.round((m.roughness || 0) * 10), Math.round((m.metalness || 0) * 10)].join('|');
+      mergeByMaterial(v, vkey);
       const holder = new THREE.Group();
       holder.add(v);
       holder.position.set(vx, kit.lines.roadY, vz);

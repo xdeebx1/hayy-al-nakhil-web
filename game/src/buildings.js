@@ -517,17 +517,19 @@ export function mergeList(list) {
 }
 
 // دمج ميش البيت حسب المادة: ٦٠ نداء رسم للبيت بقوا ١٠–١٢. البيت ساكن، فالدمج آمن.
-export function mergeByMaterial(root) {
+export function mergeByMaterial(root, keyFn) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const rel = new THREE.Matrix4();
   const buckets = new Map();
+  // مفتاح افتراضي: المادة نفسها. للعربيات بنجمّع بالمواصفات، لأن كل جزء بييجي بمادة نسخة لوحده.
+  const keyOf = keyFn || ((m) => m.uuid);
   const victims = [];
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh) return;
     if (Array.isArray(o.material) || !o.material) return;
     if (o.userData && o.userData.noMerge) return;
-    const key = o.material.uuid;
+    const key = keyOf(o.material);
     let b = buckets.get(key);
     if (!b) { b = { mat: o.material, geos: [], cast: false, receive: false }; buckets.set(key, b); }
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();

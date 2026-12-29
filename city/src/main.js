@@ -41,6 +41,7 @@ async function init() {
   mats.canvas = new THREE.MeshStandardMaterial({ color: 0xb84a35, roughness: 0.9, side: THREE.DoubleSide });
 
   // كل مباني المشهد في مجموعة واحدة، مدوّرة ٩٠ درجة عشان الشارع يمشي على محور الكيت
+  let needsRedraw = true;   // لازم قبل أي كلوزر بيستخدمه
   const world = new THREE.Group();
   world.rotation.y = Math.PI / 2;
   scene.add(world);
@@ -119,8 +120,8 @@ async function init() {
     world.add(b);
   }
   const haze = new THREE.Mesh(new THREE.PlaneGeometry(420, 90),
-    new THREE.MeshBasicMaterial({ color: 0xcfd8dc, transparent: true, opacity: 0.55, depthWrite: false }));
-  haze.position.set(0, 24, -128);
+    new THREE.MeshBasicMaterial({ color: 0xcfd8dc, transparent: true, opacity: 0.28, depthWrite: false }));
+  haze.position.set(0, 26, -170);
   scene.add(haze);
 
   // ---- نخيل على الرصيف، بعيد عن حُفر الشجر اللي عملها الكيت ----
@@ -336,7 +337,6 @@ async function init() {
   let warmUntil = performance.now() + 6000;
   THREE.DefaultLoadingManager.onLoad = () => { cam.dirty = true; };
   // إعادة رسم مستقلة عن rAF: التاب في الخلفية مش بيشغّل rAF، فاللقطة كانت بتفضل قديمة
-  let needsRedraw = true;
   const renderNow = () => { if (!app.ready) return; kit.update(1 / 60, camera); renderer.render(scene, camera); needsRedraw = false; };
   // المؤقّت بيرسم بس لما يكون فيه سبب — مش كل ثانية، وإلا الصفحة بتفضل مشغولة على أي جهاز ضعيف
   setInterval(() => { if (app.ready && needsRedraw) renderNow(); }, 500);

@@ -545,7 +545,9 @@ async function main() {
     tg.setAttribute('position', new THREE.BufferAttribute(tpos, 3));
     tg.setIndex(tidx);
     tg.computeVertexNormals();
-    const ground = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: 0xbfae94, roughness: 1, flatShading: false }));
+    // الأرض العارية كانت 0xbfae94 فتُحرق إلى كريمي فاتح في المدى، وهي نفسها الفراغ الكريمي
+    // في نهاية الشارع. نُنزل ألبيدوها قليلاً فتصير تراباً لا جداراً من الضوء.
+    const ground = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ color: 0xa08f76, roughness: 1, flatShading: false }));
     ground.receiveShadow = true;
     scene.add(ground);
 
@@ -696,7 +698,9 @@ async function main() {
 
         const mx = (ax + bx) / 2, mz = (az + bz) / 2;
         const dSpawn = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
-        if (dSpawn < KIT_R) continue;       // العدة تغطي هذا النطاق — نستبدل لا نلصق
+        // أرض العدة مخفية في هذا المشهد (الأرض عندنا heightfield)، ومعه رصيفها — فلا رصيف
+        // داخل نصف قطر العدة. نبني البردرة والرصيف هنا لكل الطريق، لا نتركه لأرض مخفية.
+        if (false && dSpawn < KIT_R) continue;
         if (dSpawn > DETAIL_R) continue;
         detailedEdges++;
 
@@ -755,14 +759,16 @@ async function main() {
 
     const kerbMat = new THREE.MeshStandardMaterial({
       map: TEX.concrete, normalMap: TEX.concreteN, roughnessMap: TEX.concreteR,
-      color: 0xd8d3c9, roughness: 0.9, metalness: 0, envMapIntensity: 0.35, side: THREE.DoubleSide,
+      color: 0xc0bbb1, roughness: 0.9, metalness: 0, envMapIntensity: 0.26, side: THREE.DoubleSide,
     });
     scene.add(mkMesh(kerbPos, kerbUv, kerbMat));
 
     // رصيف: خرسانة دافئة، مش باردة — الرمادي المزرق يقرأ بنفسجياً تحت سما بارد
     const walkMat = new THREE.MeshStandardMaterial({
       map: TEX.paver, normalMap: TEX.paverN, roughnessMap: TEX.paverR,
-      color: 0xcac1b3, roughness: 0.95, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide,
+      // كان يُحرق إلى أبيض (٢١٣ مقابل ١٤٣ للسماء عند الأفق): ألبيدو الخرسانة عالي جداً
+      // للشمس المباشرة. نُنزل اللون لا التعريض، فلا تُظلم السماء معه.
+      color: 0xb3ab9d, roughness: 0.96, metalness: 0, envMapIntensity: 0.22, side: THREE.DoubleSide,
     });
     scene.add(mkMesh(walkPos, walkUv, walkMat));
 

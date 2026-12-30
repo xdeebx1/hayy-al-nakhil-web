@@ -42,6 +42,20 @@ const shot = await page.evaluate(() => {
 if (shot.err) { console.log(JSON.stringify({ ok: false, ...shot })); process.exit(1); }
 writeFileSync(OUT, Buffer.from(shot.data.split(',')[1], 'base64'));
 const stats = await page.evaluate(() => ({
+  pick: (() => {
+    // ما هو السطح الذي نراه فعلاً تحت نقطة على الشاشة: اسم الجسم والخامة
+    const TR = window.THREE_RAY;
+    if (!TR || !window.__camera) return 'no-raycaster';
+    const rc = new TR.Raycaster();
+    const out = [];
+    for (const [u, v] of [[-0.85, -0.72], [-0.7, -0.55], [-0.5, -0.8]]) {
+      rc.setFromCamera(new TR.Vector2(u, v), window.__camera);
+      const hits = rc.intersectObjects(window.__scene.children, true).filter((h) => h.object.visible);
+      const h = hits[0];
+      out.push(h ? { u, v, obj: h.object.name || '(unnamed)', mat: (h.object.material && h.object.material.name) || '', col: (h.object.material && h.object.material.color) ? h.object.material.color.getHexString() : '', d: +h.distance.toFixed(1) } : { u, v, obj: 'none' });
+    }
+    return out;
+  })(),
   glassGeo: (() => {
     // مسح الشجرة كلها بالاسم: getObjectByName كان يرجع "مفقود" والعنصر يُرسم أمام العين
     const acc = {};

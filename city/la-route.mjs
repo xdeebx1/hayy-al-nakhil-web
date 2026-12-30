@@ -4,7 +4,8 @@ import { createGroundKit } from '../ground/src/kit.js';
 import { TIME_PRESETS } from '../ground/src/lighting.js';
 import { planStrips } from './la-strips.mjs';
 import { buildFacades } from './la-facades.mjs';
-import { pbr, setTile, albedo, skyEnv } from './la-tex.mjs';
+import { pbr, setTile, albedo } from './la-tex.mjs';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
@@ -243,9 +244,7 @@ async function main() {
     const LIGHT_FALLBACK = 0xcddbe8;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xcddbe8);
-    // بيئة انعكاس من سماء مرسومة: الزجاج والمعدن يأخذان لون السماء بدل أسود مسطح
-    const __env = skyEnv(renderer);
-    scene.environment = __env;
+    // بيئة الانعكاس تأتي من سماء HDRI حقيقية بعد بناء العدة (أسفل)، لا من تدرّج مرسوم
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 12000);
     camera.rotation.order = 'YXZ';
     if (typeof __spawn !== 'undefined') {
@@ -277,6 +276,31 @@ async function main() {
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
     kit.group.position.set(SPAWN[0], HF.at(SPAWN[0], SPAWN[1]), SPAWN[1]);
     kit.group.rotation.y = dir;
+
+    // ---------------------------------------------------------------- سماء HDRI
+    // الصورة الموجودة على القرص تُستعمل للخلفية وللانعكاس معاً، فالزجاج والمعدن يأخذان
+    // ضوء السماء نفسه الذي يُرى في الصورة، بدل تدرّج مرسوم يقرأ كخلفية مصبوغة.
+    try {
+      const hdr = await new RGBELoader().loadAsync('../assets/sky.hdr');
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      const envRT = pmrem.fromEquirectangular(hdr);
+      pmrem.dispose();
+      scene.background = hdr;
+      scene.backgroundIntensity = 1.0;
+      scene.environment = envRT.texture;
+      // سماء العدة المرسومة تُخفى (تظل تُحسب لها الإضاءة والأضواء)
+      if (kit.sky && kit.sky.mesh) kit.sky.mesh.visible = false;
+      const lc = kit.lighting || kit;
+      if (typeof lc.onTimeOfDay === 'function') lc.onTimeOfDay(() => {
+        scene.environment = envRT.texture;
+        if (kit.sky && kit.sky.mesh) kit.sky.mesh.visible = false;
+      });
+      window.__skyStats = { hdr: true, w: hdr.image ? hdr.image.width : 0 };
+    } catch (e) {
+      window.__skyStats = { hdr: false, err: String((e && e.message) || e) };
+    }
 
     // ---------------------------------------------------------------- شرائط الشارع (?strips=1)
     // العدة صارت تُشارك الإضاءة (patch 33)، فصار ممكناً شريط لكل مقطع مستقيم على شارع الوقوف
@@ -754,6 +778,48 @@ async function main() {
     });
 
     const stopAfter = Number(new URLSearchParams(location.search).get('frames')) || 0;
+
+    // ---------------------------------------------------------------- تلوين الأوراق
+    // حقل النباتات يبني شبكاته في تمريرة تحديثه، لا وقت الاستدعاء، فأي تلوين على المجموعة
+    // قبل ذلك يصيب مجموعة فارغة. هنا يُطبَّق داخل حلقة الرسم بعد أن توجد الشبكات فعلاً،
+    // وعلى خامات الأوراق نفسها (خامة واحدة لكل نسيج، مشتركة بين كل الأشجار).
+    // الهدف المقيس من الإطارات: تدرّج ٦٠–٧٠، تشبّع نحو ١٠٪، وإضاءة أعلى لا أقل.
+    // المرشّح يعمل على بكسلات النسيج، فيبقى شكل الورقة والتظليل ولا يُضاف لون مسطّح.
+    let __leafTinted = false;
+    function tintLeaves() {
+      if (__leafTinted) return;
+      const mats = new Map();
+      walkTrees.traverse((o) => {
+        if (!o.material) return;
+        for (const mm of (Array.isArray(o.material) ? o.material : [o.material])) {
+          if (mm && typeof mm.name === 'string' && mm.name.indexOf('veg-leaf') === 0) mats.set(mm.name, mm);
+        }
+      });
+      if (!mats.size) return;                 // الحقل لم يبنِ شبكاته بعد؛ نحاول في الإطار التالي
+      __leafTinted = true;
+      let n = 0;
+      for (const mm of mats.values()) {
+        const src = mm.map && mm.map.image;
+        if (!src || !src.width) continue;
+        const cv2 = document.createElement('canvas');
+        cv2.width = src.width; cv2.height = src.height;
+        const g2 = cv2.getContext('2d');
+        g2.filter = 'saturate(0.36) hue-rotate(-22deg) brightness(1.18)';
+        g2.drawImage(src, 0, 0);
+        const t = new THREE.CanvasTexture(cv2);
+        t.wrapS = mm.map.wrapS; t.wrapT = mm.map.wrapT;
+        t.colorSpace = mm.map.colorSpace; t.anisotropy = mm.map.anisotropy;
+        t.flipY = mm.map.flipY;
+        t.needsUpdate = true;
+        mm.map = t;
+        mm.emissive.setHex(0x2b2a1c);        // ضوء مبعثر داخل التاج دافئ ومحايد، لا أخضر
+        mm.emissiveIntensity = 0.45;
+        mm.needsUpdate = true;
+        n++;
+      }
+      window.__tintStats = { mats: n, names: [...mats.keys()] };
+    }
+
     // ?hold=1: لا يتوقف الرسم بعد عدد الإطارات، فتُلتقط الصورة بعد وصول الخامات
     // (الخامات تصل غير متزامنة؛ إيقاف الرسم عند الإطار الثالث كان يلتقط جدراناً بلا خامة)
     const HOLD = new URLSearchParams(location.search).get('hold') === '1';
@@ -772,10 +838,13 @@ async function main() {
       camera.position.z += (-c * f - s * r) * sp * dt;
       camera.rotation.set(pitch, yaw, 0);
       kit.update(dt, camera);
+      tintLeaves();
       for (const k2 of extraKits) k2.update(dt, camera);
       renderer.render(scene, camera);
       if (frames === 2) window.__info = { tri: renderer.info.render.triangles, calls: renderer.info.render.calls, strips: extraKits.length };
       frames++;
+      // للالتقاط: عدد الإطارات والعارض، حتى ينتظر سكربت الصورة جاهزية الخامات
+      window.__frames = frames; window.__renderer = renderer; window.__tintHooks && window.__tintHooks(frames);
       if (frames === 1) setHud((q.get('debug') === 'roads' ? 'ROADS box ' + window.__roadBox + ' nan ' + window.__roadNan + ' cam ' + camera.position.toArray().map((v) => Math.round(v)).join(',') + ' · ' : '') + buildings.length + ' مبنى · ' + edges.length + ' شارع · ' + (window.__res ? window.__res.houses + ' بيت · ' : '') + (window.__veg ? window.__veg.trees + ' شجرة · ' : '') + Math.round(window.__roadTris || 0) + ' طريق · ' + (window.__kerbTris || 0) + ' بردرة · ' + (window.__walkTris || 0) + ' رصيف · ' + (window.__detailedEdges || 0) + ' ضلع مفصّل · ارتفاع ' + Math.round(localElev) + 'م' +
         (typeof __COMMIT__ !== 'undefined' ? ' · ' + __COMMIT__ : ''));
     };

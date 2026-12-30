@@ -40,20 +40,18 @@ if (shot.err) { console.log(JSON.stringify({ ok: false, ...shot })); process.exi
 writeFileSync(OUT, Buffer.from(shot.data.split(',')[1], 'base64'));
 const stats = await page.evaluate(() => ({
   glassGeo: (() => {
-    const fac = window.__scene && window.__scene.getObjectByName('city-facades');
-    if (!fac) return 'no-facades';
-    const out = {};
-    for (const nm of ['facade-glass', 'facade-shopglass']) {
-      const m = fac.getObjectByName(nm);
-      if (!m) { out[nm] = 'missing'; continue; }
-      const ca = m.geometry.attributes.color;
-      if (!ca) { out[nm] = 'no-colour-attribute'; continue; }
-      const vals = [];
-      for (let i = 0; i < ca.count; i += Math.max(1, Math.floor(ca.count / 40))) vals.push(+ca.getX(i).toFixed(3));
-      vals.sort((a, b) => a - b);
-      out[nm] = { count: ca.count, min: vals[0], median: vals[Math.floor(vals.length / 2)], max: vals[vals.length - 1] };
-    }
-    return out;
+    // مسح الشجرة كلها بالاسم: getObjectByName كان يرجع "مفقود" والعنصر يُرسم أمام العين
+    const acc = {};
+    (window.__scene || { traverse() {} }).traverse((o) => {
+      if (o.name !== 'facade-glass' && o.name !== 'facade-shopglass') return;
+      const a = acc[o.name] || (acc[o.name] = { meshes: 0, verts: 0, colour: null, min: 1e9, max: -1e9 });
+      a.meshes++; a.verts += o.geometry.attributes.position.count;
+      const ca = o.geometry.attributes.color;
+      a.colour = !!ca;
+      if (ca) for (let i = 0; i < ca.count; i++) { const v = ca.getX(i); if (v < a.min) a.min = v; if (v > a.max) a.max = v; }
+    });
+    for (const k in acc) { acc[k].min = +acc[k].min.toFixed(3); acc[k].max = +acc[k].max.toFixed(3); }
+    return Object.keys(acc).length ? acc : 'none-in-scene';
   })(),
   hud: (document.getElementById('la-hud') || {}).textContent,
   veg: window.__veg || null, tint: window.__tintStats || null, win: window.__winStats || null,

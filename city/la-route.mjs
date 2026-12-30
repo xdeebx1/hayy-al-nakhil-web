@@ -804,7 +804,7 @@ async function main() {
         const cv2 = document.createElement('canvas');
         cv2.width = src.width; cv2.height = src.height;
         const g2 = cv2.getContext('2d');
-        g2.filter = 'saturate(0.36) hue-rotate(-22deg) brightness(1.18)';
+        g2.filter = 'saturate(0.62) hue-rotate(-19deg) brightness(1.12)';
         g2.drawImage(src, 0, 0);
         const t = new THREE.CanvasTexture(cv2);
         t.wrapS = mm.map.wrapS; t.wrapT = mm.map.wrapT;
@@ -812,8 +812,10 @@ async function main() {
         t.flipY = mm.map.flipY;
         t.needsUpdate = true;
         mm.map = t;
-        mm.emissive.setHex(0x2b2a1c);        // ضوء مبعثر داخل التاج دافئ ومحايد، لا أخضر
-        mm.emissiveIntensity = 0.45;
+        // لا ضوء ثابت يُضاف للورقة: سطوعها من الشمس على الورقة، والإضاءة المضافة
+        // ترفع التاج كله بلا تظليل فيقرأ طباشيرياً. صفر.
+        mm.emissive.setHex(0x000000);
+        mm.emissiveIntensity = 0.0;
         mm.needsUpdate = true;
         n++;
       }

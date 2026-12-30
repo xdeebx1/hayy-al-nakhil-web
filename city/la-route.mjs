@@ -675,7 +675,10 @@ async function main() {
         // المفتاح هو التظليل لا كائن المادة: الوحدة تنسخ المادة لكل وحدة، فالنسخ لا تندمج
         // المفتاح خشن عمداً: الزجاج منفصل (شفاف)، والمعدن منفصل (لمعانه)، وما عدا ذلك
         // يندمج في شبكة واحدة باللون في رؤوسها. لو ميّزنا الخشونة لكل جزء لبقيت ٣٠ مادة.
-        const key = [m.transparent ? 1 : 0, m.side, m.map ? 1 : 0,
+        // الخريطة نفسها جزء من المفتاح: كان «فيه خريطة أم لا» فقط، فاندمجت كل اللوحات والزخارف
+        // والشبكات في شبكة واحدة بخريطة أول مادة — اختفت اللافتات والأبواب والشبكات في الإطار المدمج.
+        const key = [m.transparent ? 1 : 0, m.side, m.map ? m.map.uuid : '0',
+          m.emissiveMap ? m.emissiveMap.uuid : '0',
           (m.metalness || 0) > 0.25 ? 1 : 0, (m.alphaTest || 0) > 0 ? 1 : 0].join('|');
         let e = byKey.get(key);
         if (!e) {
@@ -769,7 +772,16 @@ async function main() {
     const shopfrontStats = { strips: 0, units: 0, on: q.get('shops') === '1' };
     try {
       if (q.get('shops') !== '1') throw new Error('off');
-      const signTex = loadSignTextures('../ground/textures/signs-la/');
+      // خمس لوحات موجودة فعلاً: loadSignTextures يطلب عشراً، والخمس الناقصة تُرسم فراغاً بلا حروف
+      const signTex = [];
+      {
+        const tl = new THREE.TextureLoader();
+        for (let si = 1; si <= 5; si++) {
+          const t = tl.load('../ground/textures/signs-la/sign-0' + si + '.png');
+          t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+          signTex.push(t);
+        }
+      }
       const shim = { textures: kit.textures, lines: { walkOuterX: 0, walkTop: 0 } };
       const cands = [];
       for (let bi = 0; bi < buildings.length; bi++) {
@@ -808,7 +820,7 @@ async function main() {
         const ey = (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz));
         const ox = c.mx + nx * 14, oz = c.mz + nz * 14;
         const rc = new THREE.Raycaster(new THREE.Vector3(ox, ey + 2.6, oz), new THREE.Vector3(c.mx - ox, 0, c.mz - oz).normalize());
-        const hs = rc.intersectObjects(scene.children, true).filter(h => h.point.y > ey + 1.2);
+        const hs = rc.intersectObjects(scene.children, true).filter(h => h.point.y > ey + 1.2 && h.distance < 13.9);   // اصطدام عند نقطة الوجه نفسها ليس جداراً
         let fx = c.mx, fz = c.mz, wnx = nx, wnz = nz, hitD = -1;
         if (!hs.length) { shopfrontStats.skipped = (shopfrontStats.skipped || 0) + 1; continue; }   // واجهة بلا جدار مرئي: لا نخمّن موضعاً
         if (hs.length) {
@@ -832,7 +844,7 @@ async function main() {
         // محلي -x هو اتجاه الشارع: يجب أن يقع على المتجه الخارجي (nx,nz)
         // دوران حول Y: (x,z)->(x cosθ + z sinθ, -x sinθ + z cosθ)؛ لذا -x يتجه إلى (-cosθ, sinθ)
         w.rotation.y = Math.atan2(wnz, -wnx);
-        const merged = mergeByMaterial(strip);
+        const merged = (q.get('nomerge') === '1') ? { group: strip, calls: 0 } : mergeByMaterial(strip);   // ?nomerge=1 لفصل أثر الدمج عن أثر الخامة
         w.add(merged.group);
         scene.add(w);
         window.__shopDupFn = (o) => createShopfrontStrip(shim, o);

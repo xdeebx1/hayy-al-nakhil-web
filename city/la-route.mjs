@@ -274,6 +274,10 @@ async function main() {
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
+    // خطوط الطريق في العدة مرسومة على ارتفاع ثابت (٠٫٠٣٢ فوق سطح عدتها)، وطريقنا الآن يأخذ
+    // أعلى عيّنة من الحقل + ٥ سم، فارتفع فوقها فاختفت الخطوط. نرفع طبقة الخطوط معه.
+    const __decals = kit.group.getObjectByName('road-decals');
+    if (__decals) { __decals.position.y += 0.075; window.__decalsLift = 0.075; }
     // مناهل العدة تُرسم فوق طريقنا نحن (الطريق هنا مبني في هذا الملف لا في العدة)،
     // فتظهر كبقعة سوداء طائرة على الأسفلت. نطفيها؛ طريقنا هو الظاهر.
     if (kit.textures && kit.textures.manhole) {

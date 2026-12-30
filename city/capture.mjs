@@ -20,6 +20,9 @@ const page = await browser.newPage();
 const errs = [];
 page.on('pageerror', (e) => errs.push('pageerror: ' + String(e.message).slice(0, 300)));
 page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)); });
+// أي مسار يردّ ٤٠٤ يُسمّى هنا، لا مجرد "فشل تحميل مورد"
+const bad = [];
+page.on('response', (r) => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url()); });
 
 await page.goto(URL_, { waitUntil: 'domcontentloaded', timeout: 90000 });
 let frames = 0;
@@ -58,5 +61,5 @@ const stats = await page.evaluate(() => ({
   glass: window.__glassStats || null, sky: window.__skyStats || null, info: window.__info || null,
   gpu: window.__gpu,
 }));
-console.log(JSON.stringify({ ok: true, out: OUT, frames: shot.frames, secs: Math.round((Date.now() - t0) / 1000), errors: errs.slice(0, 6), ...stats }));
+console.log(JSON.stringify({ ok: true, out: OUT, frames: shot.frames, secs: Math.round((Date.now() - t0) / 1000), errors: errs.slice(0, 6), bad: bad.slice(0, 12), ...stats }));
 await browser.close();

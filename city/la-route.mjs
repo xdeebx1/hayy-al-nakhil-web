@@ -274,6 +274,15 @@ async function main() {
     kit.setTimeOfDay(12.4);
     const kitGround = kit.group.getObjectByName('ground');
     if (kitGround) kitGround.visible = false;   // الأرض عندنا heightfield، مش مستوى ٧٠٠ م
+    // مناهل العدة تُرسم فوق طريقنا نحن (الطريق هنا مبني في هذا الملف لا في العدة)،
+    // فتظهر كبقعة سوداء طائرة على الأسفلت. نطفيها؛ طريقنا هو الظاهر.
+    if (kit.textures && kit.textures.manhole) {
+      let __mh = 0;
+      kit.group.traverse((o) => {
+        if (o.isMesh && o.material && o.material.map === kit.textures.manhole) { o.visible = false; __mh++; }
+      });
+      window.__manholesHidden = __mh;
+    }
     kit.group.position.set(SPAWN[0], HF.at(SPAWN[0], SPAWN[1]), SPAWN[1]);
     kit.group.rotation.y = dir;
 
@@ -384,6 +393,20 @@ async function main() {
         const c2 = kit.group.worldToLocal(bb2.max.clone());
         houseBoxes.push({ x0: Math.min(c1.x, c2.x), x1: Math.max(c1.x, c2.x), z0: Math.min(c1.z, c2.z), z1: Math.max(c1.z, c2.z), y0: Math.min(c1.y, c2.y), y1: Math.max(c1.y, c2.y) });
       }
+      // تفاوت لكل بيت: الكتلة السكنية كانت تخرج بلون كريمي واحد فتُقرأ صناديق مسطحة
+      let __hseed = 7717 + side * 101;
+      const __hrnd = () => { __hseed = (__hseed * 1664525 + 1013904223) >>> 0; return __hseed / 4294967296; };
+      built.traverse((o) => {
+        if (!o.isInstancedMesh || !o.instanceColor) return;
+        if (!/stucco|clapboard|wall|brick|siding|stone/i.test(o.name || '')) return;
+        const c = o.instanceColor;
+        for (let i = 0; i < c.count; i++) {
+          const k = 0.82 + __hrnd() * 0.30;
+          const warm = 1 + (__hrnd() - 0.5) * 0.07;
+          c.setXYZ(i, c.getX(i) * k * warm, c.getY(i) * k, c.getZ(i) * k / warm);
+        }
+        c.needsUpdate = true;
+      });
       built.visible = !HIDE_RES;
       kit.group.add(built);
       resStats.houses += batch.stats.houses;
@@ -804,7 +827,7 @@ async function main() {
         const cv2 = document.createElement('canvas');
         cv2.width = src.width; cv2.height = src.height;
         const g2 = cv2.getContext('2d');
-        g2.filter = 'saturate(0.62) hue-rotate(-19deg) brightness(1.12)';
+        g2.filter = 'saturate(0.80) hue-rotate(-8deg) brightness(1.05)';
         g2.drawImage(src, 0, 0);
         const t = new THREE.CanvasTexture(cv2);
         t.wrapS = mm.map.wrapS; t.wrapT = mm.map.wrapT;

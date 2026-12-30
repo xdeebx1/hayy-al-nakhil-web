@@ -685,8 +685,13 @@ async function main() {
         const len = Math.hypot(dx, dz) || 1;
         const ux = dx / len, uz = dz / len;
         const nx2 = -uz, nz2 = ux;
-        const ay = HF.at(ax, az), by = HF.at(bx, bz);
-        const vy0 = ay + 0.02, vy1 = by + 0.02;
+        // الطريق مستوٍ بين طرفيه والحقل شبكة ٥٠ م، فالسطح الأرضي بينهما قد يعلو فوقه
+        // (رقعة تراب فوق الأسفلت عند الكاميرا). نأخذ أعلى عيّنة في المربع — الأطراف والمنتصف
+        // والقطرين — فيبقى الطريق فوق الأرض بلا حفر ولا نتوءات، دون زيادة أي مثلث.
+        const qmx = (ax + bx) / 2, qmz = (az + bz) / 2;
+        const qmax = Math.max(HF.at(ax, az), HF.at(bx, bz), HF.at(qmx, qmz), HF.at(ax, bz), HF.at(bx, az)) + 0.05;
+        const ay = qmax, by = qmax;
+        const vy0 = ay, vy1 = by;
 
         // سطح الطريق
         const lx = nx2 * half, lz = nz2 * half;

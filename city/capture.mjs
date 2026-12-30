@@ -48,11 +48,31 @@ const stats = await page.evaluate(() => ({
     if (!TR || !window.__camera) return 'no-raycaster';
     const rc = new TR.Raycaster();
     const out = [];
-    for (const [u, v] of [[-0.85, -0.72], [-0.7, -0.55], [-0.5, -0.8]]) {
+    for (const [u, v] of [[-0.85, -0.85], [-0.6, -0.75], [-0.35, -0.9]]) {
       rc.setFromCamera(new TR.Vector2(u, v), window.__camera);
       const hits = rc.intersectObjects(window.__scene.children, true).filter((h) => h.object.visible);
       const h = hits[0];
       out.push(h ? { u, v, obj: h.object.name || '(unnamed)', mat: (h.object.material && h.object.material.name) || '', col: (h.object.material && h.object.material.color) ? h.object.material.color.getHexString() : '', d: +h.distance.toFixed(1) } : { u, v, obj: 'none' });
+    }
+    return out;
+  })(),
+  sweep: !window.__sweepOn ? 'off' : (() => {
+    // مسح على طول الشارع: أي سطح تحت كل نقطة، طريق أم رصيف أم تراب
+    const TR = window.THREE_RAY, cam = window.__camera;
+    if (!TR || !cam) return 'no-raycaster';
+    const rc = new TR.Raycaster();
+    const fx = -Math.sin(cam.rotation.y), fz = -Math.cos(cam.rotation.y);
+    const rx = Math.cos(cam.rotation.y), rz = -Math.sin(cam.rotation.y);
+    const out = [];
+    for (const d of [8, 20, 40, 80, 160, 320]) {
+      for (const o of [-9, -7.5, 0, 7.5, 9]) {
+        const ox = cam.position.x + fx * d + rx * o;
+        const oz = cam.position.z + fz * d + rz * o;
+        rc.set(new TR.Vector3(ox, cam.position.y + 2, oz), new TR.Vector3(0, -1, 0));
+        const hits = rc.intersectObjects(window.__surfaces || window.__scene.children, false).filter((h) => h.object.visible);
+        const h = hits[0];
+        out.push({ d, o, obj: h ? (h.object.name || '?') : 'none', col: h && h.object.material && h.object.material.color ? h.object.material.color.getHexString() : '', hitY: h ? +h.point.y.toFixed(2) : null, from: h ? +(cam.position.y + 2 - h.point.y).toFixed(2) : null });
+      }
     }
     return out;
   })(),

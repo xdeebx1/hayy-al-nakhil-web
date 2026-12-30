@@ -262,6 +262,15 @@ async function main() {
       camera.position.z += -px * sd + pz * cd;
       camera.position.y += Number(__q.get('py') || 0);
       if (yawD || pitchD) camera.rotation.set(pitchD * Math.PI / 180, __spawn.dir + yawD * Math.PI / 180, 0);
+      // كاميرا بإحداثيات العالم (?cx ?cz ?wyaw درجة): للتحقق من موضع معيّن كالواجهة،
+      // فالإزاحة عن نقطة الوقوف لا تصل إلى ارتفاع الأرض في مكان آخر.
+      if (__q.get('cx') !== null && __q.get('cz') !== null) {
+        const wx = Number(__q.get('cx')), wz = Number(__q.get('cz'));
+        if (Number.isFinite(wx) && Number.isFinite(wz)) {
+          camera.position.set(wx, HF.at(wx, wz) + 1.7 + Number(__q.get('py') || 0), wz);
+          if (__q.get('wyaw') !== null) camera.rotation.set(Number(__q.get('pitch') || 0) * Math.PI / 180, Number(__q.get('wyaw')) * Math.PI / 180, 0);
+        }
+      }
     }
 
     // الضوء والسماء والضباب من عدة الأرض (patch 30): شمس كانون أول في لوس أنجلوس
@@ -799,12 +808,17 @@ async function main() {
           style: 'la', signTextures: signTex,
         });
         const w = new THREE.Group();
-        w.position.set(c.mx, (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz)) - 0.05, c.mz);
-        w.rotation.y = Math.atan2(-nz, nx);   // محلي +x نحو داخل المبنى (عكس اتجاه الشارع)
+        // الشريط كان مطابقاً لمستوى جدار المبنى فيدفن داخله؛ نُخرجه ٠٫٣ م نحو الشارع
+        w.position.set(c.mx + c.rnx * 0.3, (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz)) - 0.05, c.mz + c.rnz * 0.3);
+        // محلي -x هو اتجاه الشارع: يجب أن يقع على المتجه الخارجي (nx,nz)
+        // دوران حول Y: (x,z)->(x cosθ + z sinθ, -x sinθ + z cosθ)؛ لذا -x يتجه إلى (-cosθ, sinθ)
+        w.rotation.y = Math.atan2(nz, -nx);
         const merged = mergeByMaterial(strip);
         w.add(merged.group);
         scene.add(w);
         shopfrontStats.strips++;
+        const bbW = new THREE.Box3().setFromObject(w);
+        (shopfrontStats.list = shopfrontStats.list || []).push({ x: +c.mx.toFixed(2), y: +(Number.isFinite(c.elev) ? c.elev : 0).toFixed(2), z: +c.mz.toFixed(2), len: +c.len.toFixed(1), rotY: +w.rotation.y.toFixed(3), n: [+nx.toFixed(2), +nz.toFixed(2)], box: [bbW.min.x, bbW.min.y, bbW.min.z, bbW.max.x, bbW.max.y, bbW.max.z].map(v => +v.toFixed(1)) });
         shopfrontStats.calls = (shopfrontStats.calls || 0) + merged.calls;
         shopfrontStats.lastCalls = merged.calls;
       }

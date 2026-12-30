@@ -92,7 +92,7 @@ const stats = await page.evaluate(() => ({
   })(),
   hud: (document.getElementById('la-hud') || {}).textContent,
   veg: window.__veg || null, tint: window.__tintStats || null, win: window.__winStats || null,
-  glass: window.__glassStats || null, sky: window.__skyStats || null, info: window.__info || null,
+  glass: window.__glassStats || null, shopfronts: window.__shopfronts || null, decals: window.__decalsLift || null, sky: window.__skyStats || null, info: window.__info || null,
   gpu: window.__gpu,
 }));
 console.log(JSON.stringify({ ok: true, out: OUT, frames: shot.frames, secs: Math.round((Date.now() - t0) / 1000), errors: errs.slice(0, 6), bad: bad.slice(0, 12), ...stats }));

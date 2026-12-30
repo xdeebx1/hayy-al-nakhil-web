@@ -8,6 +8,8 @@ import { pbr, setTile, albedo } from './la-tex.mjs';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
+import { createShopfrontStrip } from '../ground/src/shopfront.js';
+import { loadSignTextures } from '../ground/src/textures.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
 
 const root = document.getElementById('la-root');
@@ -650,6 +652,57 @@ async function main() {
       window.__facadesHouses = facH.userData.stats;
       window.__facades = fac.userData.stats;
     }
+
+    // ------------------------------------------------------------ واجهات المحلات (shopfront.js)
+    // الوحدة تُبنى في إحداثيات العدة: وجهها عند x=٠ والجسم يمتد داخل المبنى على +x.
+    // نلفّها في مجموعة فنضعها على وجه المبنى التجاري: محلي +x يدخل المبنى، محلي -x نحو الشارع.
+    // خلف ?shops=1: الموضع الحالي (أقرب وجه لنقطة الوقوف) لا يضع الشرائط على الواجهة
+    // التي يراها الشارع، وتكلفتها ~٣٢ نداء رسم للشريط. مطفأة افتراضياً حتى يُصلَح اختيار الوجه.
+    const shopfrontStats = { strips: 0, units: 0, on: q.get('shops') === '1' };
+    try {
+      if (q.get('shops') !== '1') throw new Error('off');
+      const signTex = loadSignTextures('../ground/textures/signs-la/');
+      const shim = { textures: kit.textures, lines: { walkOuterX: 0, walkTop: 0 } };
+      const cands = [];
+      for (let bi = 0; bi < buildings.length; bi++) {
+        const b = buildings[bi];
+        if (!b.pts || b.pts.length < 3) continue;
+        const h = Math.max(2.5, Math.min(b.h, 320));
+        const area = Math.abs(b.pts.reduce((a2, p, i) => { const q2 = b.pts[(i + 1) % b.pts.length]; return a2 + p[0] * q2[1] - q2[0] * p[1]; }, 0)) / 2;
+        if (!(h > 11 || area > 900)) continue;
+        let cx = 0, cz = 0;
+        for (const p of b.pts) { cx += p[0]; cz += p[1]; }
+        cx /= b.pts.length; cz /= b.pts.length;
+        let best = null;
+        for (let i = 0; i < b.pts.length; i++) {
+          const p = b.pts[i], q2 = b.pts[(i + 1) % b.pts.length];
+          const len = Math.hypot(q2[0] - p[0], q2[1] - p[1]);
+          if (len < 6) continue;
+          const mx = (p[0] + q2[0]) / 2, mz = (p[1] + q2[1]) / 2;
+          const d = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
+          if (!best || d < best.d) best = { d, len, mx, mz, cx, cz, elev: b.elev };
+        }
+        if (best && best.d < 150) cands.push(best);
+      }
+      cands.sort((a2, b2) => a2.d - b2.d);
+      const NSTRIP = Math.min(cands.length, 5);
+      for (let i = 0; i < NSTRIP; i++) {
+        const c = cands[i];
+        let nx = c.mx - c.cx, nz = c.mz - c.cz;
+        const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+        const strip = createShopfrontStrip(shim, {
+          side: 1, z0: -c.len / 2, z1: c.len / 2, spacing: 4.6, seed: 11 + i * 7,
+          style: 'la', signTextures: signTex,
+        });
+        const w = new THREE.Group();
+        w.position.set(c.mx, (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz)) - 0.05, c.mz);
+        w.rotation.y = Math.atan2(nz, -nx);
+        w.add(strip);
+        scene.add(w);
+        shopfrontStats.strips++;
+      }
+    } catch (e) { shopfrontStats.err = String((e && e.message) || e); }
+    window.__shopfronts = shopfrontStats;
 
     // ------------------------------------------------------------------ طرق وأرصفة
     const texLoader = new THREE.TextureLoader();

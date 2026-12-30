@@ -396,16 +396,36 @@ async function main() {
       // تفاوت لكل بيت: الكتلة السكنية كانت تخرج بلون كريمي واحد فتُقرأ صناديق مسطحة
       let __hseed = 7717 + side * 101;
       const __hrnd = () => { __hseed = (__hseed * 1664525 + 1013904223) >>> 0; return __hseed / 4294967296; };
+      // لوحة ألوان حقيقية لصف البيوت: بياض دافئ، رملي، رمادي باهت، بنّي متوسط،
+      // رمادي جوّي، وخشب قديم — لا تفتيح وتغميق لنفس الكريمي. بعض البيوت داكنة بوضوح.
+      const WALL_PALETTE = [
+        [0.98, 0.95, 0.89], [0.90, 0.84, 0.72], [0.80, 0.77, 0.71],
+        [0.66, 0.55, 0.44], [0.58, 0.57, 0.55], [0.74, 0.62, 0.50], [0.86, 0.80, 0.68],
+      ];
       built.traverse((o) => {
-        if (!o.isInstancedMesh || !o.instanceColor) return;
-        if (!/stucco|clapboard|wall|brick|siding|stone/i.test(o.name || '')) return;
-        const c = o.instanceColor;
-        for (let i = 0; i < c.count; i++) {
-          const k = 0.82 + __hrnd() * 0.30;
-          const warm = 1 + (__hrnd() - 0.5) * 0.07;
-          c.setXYZ(i, c.getX(i) * k * warm, c.getY(i) * k, c.getZ(i) * k / warm);
+        const nm = o.name || '';
+        if (o.isInstancedMesh && o.instanceColor && /stucco|clapboard|wall|brick|siding|stone/i.test(nm)) {
+          const c = o.instanceColor;
+          for (let i = 0; i < c.count; i++) {
+            const p2 = WALL_PALETTE[Math.floor(__hrnd() * WALL_PALETTE.length) % WALL_PALETTE.length];
+            c.setXYZ(i, c.getX(i) * p2[0] * 0.92, c.getY(i) * p2[1] * 0.92, c.getZ(i) * p2[2] * 0.92);
+          }
+          c.needsUpdate = true;
         }
-        c.needsUpdate = true;
+        const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+        // أبواب المرائب: ألواح بيضاء مسطحة، أفتح شيء في الإطار بعد الرصيف
+        if (/garage/i.test(nm)) for (const m of mats) {
+          if (!m || !m.color) continue;
+          m.color.setRGB(0.66, 0.65, 0.62);
+          if (m.normalScale) m.normalScale.set(1.8, 1.8);
+          m.needsUpdate = true;
+        }
+        // سياجات الشجيرات: كتل خضراء فاقعة جالسة على الرصيف
+        if (/hedge|shrub|leafCard/i.test(nm)) for (const m of mats) {
+          if (!m || !m.color) continue;
+          m.color.setRGB(0.60, 0.63, 0.48);
+          m.needsUpdate = true;
+        }
       });
       built.visible = !HIDE_RES;
       kit.group.add(built);

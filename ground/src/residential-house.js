@@ -13,8 +13,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // ---------------------------------------------------------------- palettes
 // Real stucco and siding colours for an upscale LA house: chalky off-whites, warm sand, sage, pale
 // grey-green, and a few saturated doors. Nothing here is a cartoon colour.
-const STUCCO_TINTS = ['#efe8da', '#e8dcc6', '#dfd2bb', '#f2eee4', '#d9cdb6', '#e6d9c4', '#cfc6b4', '#efe3cf', '#dcd3c4', '#e9d6b4', '#d8c8a8', '#e4d0b0', '#cdc4b0', '#efe0c4', '#ddd2bc'];
-const CLAP_TINTS = ['#e9e6de', '#f4f2ea', '#dcd8cc', '#c9c9bd', '#d8dcd4', '#c8cfc6', '#e4dccb', '#cfd3d6', '#ded5c2', '#b9bfb4', '#e8e0d0', '#d2cec2', '#efe9dc'];
+const STUCCO_TINTS = ['#efe8da', '#e8dcc6', '#dfd2bb', '#f2eee4', '#d9cdb6', '#e6d9c4', '#cfc6b4', '#efe3cf', '#dcd3c4', '#e9d6b4', '#d8c8a8', '#e4d0b0', '#cdc4b0', '#efe0c4', '#ddd2bc',
+  // بيوت طُليت قبل عشرين سنة: بنّي متوسط، طيني، رمادي دافئ — تكسر صف الكريمي
+  '#b58f66', '#9c8a72', '#8d8f86', '#a86f4c'];
+const CLAP_TINTS = ['#e9e6de', '#f4f2ea', '#dcd8cc', '#c9c9bd', '#d8dcd4', '#c8cfc6', '#e4dccb', '#cfd3d6', '#ded5c2', '#b9bfb4', '#e8e0d0', '#d2cec2', '#efe9dc',
+  '#8a7a63', '#6f7a70', '#a08a70'];
 const TRIM_TINTS = ['#f4f1e8', '#efeade', '#eae4d6', '#f0ece2', '#cfc9b8', '#e6dfd0', '#3d4448', '#4a5a48'];
 const ROOF_TINTS = ['#b8724f', '#a86246', '#c07a54', '#9c5c42', '#b06a4a'];
 const DOOR_TINTS = ['#7c3b2e', '#2f4a5c', '#3f5a42', '#8a6a3a', '#5a3a4a', '#a8452e', '#2c3238'];

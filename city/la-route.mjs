@@ -10,6 +10,7 @@ import { createResidentialKit } from '../ground/src/residential.js';
 import { createVegetationProvider, createTree } from '../ground/src/vegetation/index.js';
 import { createShopfrontStrip } from '../ground/src/shopfront.js';
 import { loadSignTextures } from '../ground/src/textures.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { speciesOf, crownRadiusOf } from '../ground/src/vegetation/species.js';
 
 const root = document.getElementById('la-root');
@@ -653,11 +654,109 @@ async function main() {
       window.__facades = fac.userData.stats;
     }
 
+    // دمج أجزاء الشريط بالمادة: الوحدة تبني كل جزء شبكته (زجاج، إطار، إفريز، مصراع...)
+    // فتصير الواجهة الواحدة عشرات نداءات الرسم. ندمج كل ما يشترك في مادة واحدة.
+    function mergeByMaterial(root) {
+      root.updateMatrixWorld(true);
+      const byKey = new Map();
+      root.traverse((o) => {
+        if (!o.isMesh || !o.geometry) return;
+        const m = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!m) return;
+        // المفتاح هو التظليل لا كائن المادة: الوحدة تنسخ المادة لكل وحدة، فالنسخ لا تندمج
+        // المفتاح خشن عمداً: الزجاج منفصل (شفاف)، والمعدن منفصل (لمعانه)، وما عدا ذلك
+        // يندمج في شبكة واحدة باللون في رؤوسها. لو ميّزنا الخشونة لكل جزء لبقيت ٣٠ مادة.
+        const key = [m.transparent ? 1 : 0, m.side, m.map ? 1 : 0,
+          (m.metalness || 0) > 0.25 ? 1 : 0, (m.alphaTest || 0) > 0 ? 1 : 0].join('|');
+        let e = byKey.get(key);
+        if (!e) {
+          e = { mat: m.clone(), geos: [], uv: !!m.map, rough: m.roughness, metal: m.metalness };
+          e.mat.roughness = m.roughness;
+          e.mat.metalness = m.metalness;
+          e.mat.color.set(0xffffff);
+          e.mat.vertexColors = true;
+          e.mat.needsUpdate = true;
+          byKey.set(key, e);
+        }
+        const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        src.applyMatrix4(o.matrixWorld);
+        const out = new THREE.BufferGeometry();
+        if (src.attributes.position) out.setAttribute('position', src.attributes.position);
+        else return;
+        if (src.attributes.normal) out.setAttribute('normal', src.attributes.normal);
+        else out.computeVertexNormals();
+        if (e.uv && src.attributes.uv) out.setAttribute('uv', src.attributes.uv);
+        const c = m.color || new THREE.Color(1, 1, 1);
+        const cnt = out.attributes.position.count;
+        const col = new Float32Array(cnt * 3);
+        for (let i = 0; i < cnt; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+        out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        e.geos.push(out);
+      });
+      const group = new THREE.Group();
+      for (const e of byKey.values()) {
+        // كل الهندسات في المجموعة لها نفس مجموعة السمات (اللبس نفسه) فتندمج
+        const same = e.geos.filter((g) => (e.uv ? !!g.attributes.uv : true));
+        const merged = same.length ? mergeGeometries(same, false) : null;
+        if (!merged) continue;
+        const mesh = new THREE.Mesh(merged, e.mat);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      return { group, calls: group.children.length };
+    }
+
     // ------------------------------------------------------------ واجهات المحلات (shopfront.js)
     // الوحدة تُبنى في إحداثيات العدة: وجهها عند x=٠ والجسم يمتد داخل المبنى على +x.
     // نلفّها في مجموعة فنضعها على وجه المبنى التجاري: محلي +x يدخل المبنى، محلي -x نحو الشارع.
     // خلف ?shops=1: الموضع الحالي (أقرب وجه لنقطة الوقوف) لا يضع الشرائط على الواجهة
     // التي يراها الشارع، وتكلفتها ~٣٢ نداء رسم للشريط. مطفأة افتراضياً حتى يُصلَح اختيار الوجه.
+    // فهرس شبكي لمقاطع الطرق: لأي نقطة، أقرب محور طريق واتجاهه
+    const ROAD_GRID = (() => {
+      const CELLG = 60, segs = [];
+      for (const e of edges) {
+        for (let i = 0; i < e.idx.length - 1; i++) {
+          const a = e.idx[i] * 2, b = e.idx[i + 1] * 2;
+          segs.push([nodes[a], nodes[a + 1], nodes[b], nodes[b + 1]]);
+        }
+      }
+      const grid = new Map();
+      const key = (ix, iz) => ix + ':' + iz;
+      for (const sg of segs) {
+        const ix0 = Math.floor(Math.min(sg[0], sg[2]) / CELLG), ix1 = Math.floor(Math.max(sg[0], sg[2]) / CELLG);
+        const iz0 = Math.floor(Math.min(sg[1], sg[3]) / CELLG), iz1 = Math.floor(Math.max(sg[1], sg[3]) / CELLG);
+        for (let ix = ix0; ix <= ix1; ix++) for (let iz = iz0; iz <= iz1; iz++) {
+          const k = key(ix, iz);
+          let arr = grid.get(k); if (!arr) { arr = []; grid.set(k, arr); }
+          arr.push(sg);
+        }
+      }
+      return { CELLG, grid, key };
+    })();
+    function nearestRoad(x, z) {
+      const { CELLG, grid, key } = ROAD_GRID;
+      const cx = Math.floor(x / CELLG), cz = Math.floor(z / CELLG);
+      let bd = 1e9, bx = 0, bz = 0;
+      for (let r = 0; r <= 2; r++) {
+        for (let ix = cx - r; ix <= cx + r; ix++) for (let iz = cz - r; iz <= cz + r; iz++) {
+          const arr = grid.get(key(ix, iz)); if (!arr) continue;
+          for (const sg of arr) {
+            const dx = sg[2] - sg[0], dz = sg[3] - sg[1];
+            const L2 = dx * dx + dz * dz || 1;
+            let t = ((x - sg[0]) * dx + (z - sg[1]) * dz) / L2;
+            t = Math.max(0, Math.min(1, t));
+            const px = sg[0] + dx * t, pz = sg[1] + dz * t;
+            const d = Math.hypot(x - px, z - pz);
+            if (d < bd) { bd = d; bx = px; bz = pz; }
+          }
+        }
+        if (bd < 1e9) break;
+      }
+      // اتجاه من النقطة إلى الطريق (نحو الشارع)
+      const vx = bx - x, vz = bz - z, vl = Math.hypot(vx, vz) || 1;
+      return { d: bd, nx: vx / vl, nz: vz / vl, x: bx, z: bz };
+    }
+
     const shopfrontStats = { strips: 0, units: 0, on: q.get('shops') === '1' };
     try {
       if (q.get('shops') !== '1') throw new Error('off');
@@ -673,22 +772,27 @@ async function main() {
         let cx = 0, cz = 0;
         for (const p of b.pts) { cx += p[0]; cz += p[1]; }
         cx /= b.pts.length; cz /= b.pts.length;
+        // الوجه الذي يُختار هو المواجه للشارع: أقرب وجه إلى محور طريق، لا أقرب وجه لنقطة الوقوف.
         let best = null;
         for (let i = 0; i < b.pts.length; i++) {
           const p = b.pts[i], q2 = b.pts[(i + 1) % b.pts.length];
           const len = Math.hypot(q2[0] - p[0], q2[1] - p[1]);
           if (len < 6) continue;
           const mx = (p[0] + q2[0]) / 2, mz = (p[1] + q2[1]) / 2;
-          const d = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
-          if (!best || d < best.d) best = { d, len, mx, mz, cx, cz, elev: b.elev };
+          const near = nearestRoad(mx, mz);              // مسافة الوجه عن محور أقرب طريق
+          if (near.d > 26) continue;                     // ليس واجهة شارع
+          const ds = Math.hypot(mx - SPAWN[0], mz - SPAWN[1]);
+          const score = near.d * 4 + ds * 0.15;          // الأقرب للطريق أولاً، ثم للوقوف
+          if (!best || score < best.score) best = { score, d: ds, roadD: near.d, len, mx, mz, cx, cz, elev: b.elev, rnx: near.nx, rnz: near.nz };
         }
-        if (best && best.d < 150) cands.push(best);
+        if (best && best.d < 220) cands.push(best);
       }
       cands.sort((a2, b2) => a2.d - b2.d);
       const NSTRIP = Math.min(cands.length, 5);
       for (let i = 0; i < NSTRIP; i++) {
         const c = cands[i];
-        let nx = c.mx - c.cx, nz = c.mz - c.cz;
+        // الاتجاه من الوجه إلى الطريق (نحو الشارع) — الوحدة تُبنى ووجهها عند x=٠ والجسم على +x
+        let nx = c.rnx, nz = c.rnz;
         const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
         const strip = createShopfrontStrip(shim, {
           side: 1, z0: -c.len / 2, z1: c.len / 2, spacing: 4.6, seed: 11 + i * 7,
@@ -696,10 +800,13 @@ async function main() {
         });
         const w = new THREE.Group();
         w.position.set(c.mx, (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz)) - 0.05, c.mz);
-        w.rotation.y = Math.atan2(nz, -nx);
-        w.add(strip);
+        w.rotation.y = Math.atan2(-nz, nx);   // محلي +x نحو داخل المبنى (عكس اتجاه الشارع)
+        const merged = mergeByMaterial(strip);
+        w.add(merged.group);
         scene.add(w);
         shopfrontStats.strips++;
+        shopfrontStats.calls = (shopfrontStats.calls || 0) + merged.calls;
+        shopfrontStats.lastCalls = merged.calls;
       }
     } catch (e) { shopfrontStats.err = String((e && e.message) || e); }
     window.__shopfronts = shopfrontStats;

@@ -803,22 +803,43 @@ async function main() {
         // الاتجاه من الوجه إلى الطريق (نحو الشارع) — الوحدة تُبنى ووجهها عند x=٠ والجسم على +x
         let nx = c.rnx, nz = c.rnz;
         const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+        // موضع الواجهة يُقرأ من الهندسة المرسومة نفسها: شعاع من الشارع نحو منتصف الوجه،
+        // ثم نأخذ نقطة الاصطدام وناظم الوجه بدل إحداثيات مضلّع المخطط.
+        const ey = (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz));
+        const ox = c.mx + nx * 14, oz = c.mz + nz * 14;
+        const rc = new THREE.Raycaster(new THREE.Vector3(ox, ey + 2.6, oz), new THREE.Vector3(c.mx - ox, 0, c.mz - oz).normalize());
+        const hs = rc.intersectObjects(scene.children, true).filter(h => h.point.y > ey + 1.2);
+        let fx = c.mx, fz = c.mz, wnx = nx, wnz = nz, hitD = -1;
+        if (!hs.length) { shopfrontStats.skipped = (shopfrontStats.skipped || 0) + 1; continue; }   // واجهة بلا جدار مرئي: لا نخمّن موضعاً
+        if (hs.length) {
+          const h0 = hs[0];
+          fx = h0.point.x; fz = h0.point.z; hitD = +h0.distance.toFixed(1);
+          if (h0.face) {
+            const nm = h0.face.normal.clone().transformDirection(h0.object.matrixWorld);
+            if (Math.abs(nm.x) + Math.abs(nm.z) > 0.2) {
+              const l2 = Math.hypot(nm.x, nm.z) || 1; wnx = nm.x / l2; wnz = nm.z / l2;
+              if (wnx * nx + wnz * nz < 0) { wnx = -wnx; wnz = -wnz; }
+            }
+          }
+        }
         const strip = createShopfrontStrip(shim, {
           side: 1, z0: -c.len / 2, z1: c.len / 2, spacing: 4.6, seed: 11 + i * 7,
           style: 'la', signTextures: signTex,
         });
         const w = new THREE.Group();
         // الشريط كان مطابقاً لمستوى جدار المبنى فيدفن داخله؛ نُخرجه ٠٫٣ م نحو الشارع
-        w.position.set(c.mx + c.rnx * 0.3, (Number.isFinite(c.elev) ? c.elev : HF.at(c.mx, c.mz)) - 0.05, c.mz + c.rnz * 0.3);
+        w.position.set(fx + wnx * 0.3, ey - 0.05, fz + wnz * 0.3);
         // محلي -x هو اتجاه الشارع: يجب أن يقع على المتجه الخارجي (nx,nz)
         // دوران حول Y: (x,z)->(x cosθ + z sinθ, -x sinθ + z cosθ)؛ لذا -x يتجه إلى (-cosθ, sinθ)
-        w.rotation.y = Math.atan2(nz, -nx);
+        w.rotation.y = Math.atan2(wnz, -wnx);
         const merged = mergeByMaterial(strip);
         w.add(merged.group);
         scene.add(w);
+        window.__shopDupFn = (o) => createShopfrontStrip(shim, o);
+        (window.__shopGroups = window.__shopGroups || []).push({ x: fx, y: ey - 0.05, z: fz, nx: wnx, nz: wnz, rotY: w.rotation.y, opts: { side: 1, z0: -c.len / 2, z1: c.len / 2, spacing: 4.6, seed: 11 + i * 7, style: 'la', signTextures: signTex } });
         shopfrontStats.strips++;
         const bbW = new THREE.Box3().setFromObject(w);
-        (shopfrontStats.list = shopfrontStats.list || []).push({ x: +c.mx.toFixed(2), y: +(Number.isFinite(c.elev) ? c.elev : 0).toFixed(2), z: +c.mz.toFixed(2), len: +c.len.toFixed(1), rotY: +w.rotation.y.toFixed(3), n: [+nx.toFixed(2), +nz.toFixed(2)], box: [bbW.min.x, bbW.min.y, bbW.min.z, bbW.max.x, bbW.max.y, bbW.max.z].map(v => +v.toFixed(1)) });
+        (shopfrontStats.list = shopfrontStats.list || []).push({ x: +fx.toFixed(2), y: +ey.toFixed(2), z: +fz.toFixed(2), plan: [+c.mx.toFixed(1), +c.mz.toFixed(1)], hitD, len: +c.len.toFixed(1), rotY: +w.rotation.y.toFixed(3), n: [+wnx.toFixed(2), +wnz.toFixed(2)], box: [bbW.min.x, bbW.min.y, bbW.min.z, bbW.max.x, bbW.max.y, bbW.max.z].map(v => +v.toFixed(1)) });
         shopfrontStats.calls = (shopfrontStats.calls || 0) + merged.calls;
         shopfrontStats.lastCalls = merged.calls;
       }
@@ -1060,7 +1081,48 @@ async function main() {
     let frames = 0, last = performance.now();
     const loop = (t) => {
       if (stopAfter && frames >= stopAfter && !HOLD) return;
-      window.__scene = scene; window.__camera = camera; window.THREE_RAY = { Raycaster: THREE.Raycaster, Vector2: THREE.Vector2 };
+      window.__scene = scene; window.__camera = camera; window.THREE_RAY = { Raycaster: THREE.Raycaster, Vector2: THREE.Vector2, Box3: THREE.Box3, Vector3: THREE.Vector3 };
+    // ---- تشخيص الواجهات: كاميرا على واجهة مضمونة الوضوح (?shopcam=1)، ونسخة غير مدمجة فوقها (?dupe=1)
+    {
+      const q2 = new URLSearchParams(location.search);
+      if (q2.get('shopcam') && window.__shopGroups && window.__shopGroups.length) {
+        const wantIdx = Number(q2.get('shopcam'));
+        const ray = new THREE.Raycaster();
+        let pick = -1, cp = null;
+        for (let i = 0; i < window.__shopGroups.length; i++) {
+          const g = window.__shopGroups[i];
+          const tx = g.x + g.nx * 9, tz = g.z + g.nz * 9, ty = g.y + 1.7;
+          ray.set(new THREE.Vector3(tx, ty, tz), new THREE.Vector3(g.x - tx, (g.y + 2.2) - ty, g.z - tz).normalize());
+          const hit = ray.intersectObjects(scene.children, true).filter(h => h.distance > 0.4)[0];
+          const clear = (!hit || hit.distance > 7.5);
+          const ok = (Number.isFinite(wantIdx) && wantIdx >= 0) ? (i === wantIdx) : clear;
+          if (ok) { pick = i; cp = { tx, ty, tz, g, d: hit ? +hit.distance.toFixed(1) : -1 }; break; }
+        }
+        shopfrontStats.cam = pick < 0 ? 'blocked' : { i: pick, x: +cp.tx.toFixed(2), y: +cp.ty.toFixed(2), z: +cp.tz.toFixed(2), hitD: cp.d };
+        if (pick >= 0) {
+          const g = cp.g;
+          camera.position.set(cp.tx, cp.ty, cp.tz);
+          camera.rotation.set(8 * Math.PI / 180, Math.atan2(g.x - cp.tx, g.z - cp.tz), 0);
+          if (q2.get('marker') === '1') {
+            // علامة اختبار: صندوق أحمر في موضع الشريط نفسه. إن ظهر فالموضع والكاميرا سليمان والمشكلة في هندسة الشريط
+            const mk = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 0.3), new THREE.MeshStandardMaterial({ color: 0xff0000 }));
+            mk.position.set(g.x + g.nx * 0.6, g.y + 2, g.z + g.nz * 0.6);
+            mk.rotation.y = g.rotY;
+            scene.add(mk);
+          }
+          if (q2.get('dupe') === '1' && window.__shopDupFn) {
+            const un = window.__shopDupFn(g.opts);
+            const w2 = new THREE.Group();
+            w2.add(un);
+            w2.position.set(g.x + g.nx * 0.35, g.y + 6.0, g.z + g.nz * 0.35);
+            w2.rotation.y = g.rotY;
+            scene.add(w2);
+            const bb = new THREE.Box3().setFromObject(w2);
+            shopfrontStats.dupeBox = [bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z].map(v => +v.toFixed(1));
+          }
+        }
+      }
+    }
     requestAnimationFrame(loop);
       const dt = Math.min(0.05, (t - last) / 1000 || 0);
       last = t;
